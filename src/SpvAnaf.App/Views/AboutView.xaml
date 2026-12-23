@@ -1,0 +1,40 @@
+<local:ViewBase x:Class="SpvAnaf.App.Views.AboutView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.openxmlformats.org/expression/blend/2008"
+             xmlns:local="clr-namespace:SpvAnaf.App.Views"
+             mc:Ignorable="d"
+             d:DesignHeight="720" d:DesignWidth="900">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Text="Despre SPV_ANAF" FontSize="20" FontWeight="SemiBold"
+                       Foreground="{DynamicResource Brush.TextPrimary}" Margin="0,0,0,16"/>
+
+            <Border Grid.Row="1" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="SPV_ANAF" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}" Margin="0,0,0,8"/>
+                    <TextBlock Text="Powered by HydraROMANIA" FontSize="15" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Brush.Brand}" Margin="0,0,0,4"
+                               HorizontalAlignment="Stretch" TextAlignment="Right"/>
+                    <TextBlock Text="office@hydraromania.ro" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,4"
+                               HorizontalAlignment="Stretch" TextAlignment="Right"/>
+                    <TextBlock Text="0724 693.768" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,16"
+                               HorizontalAlignment="Stretch" TextAlignment="Right"/>
+                    <TextBlock Text="Versiune 1.0.1" FontSize="14" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,16"/>
+                    <TextBlock Text="Aplicație desktop Windows modernă multi-CUI pentru ANAF SPV, e-Factura și e-Transport cu stocare securizată DPAPI."
+                               FontSize="14" Foreground="{DynamicResource Brush.TextPrimary}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                    <TextBlock Text="Datele sunt stocate în %APPDATA%\%SPV_ANAF%. Tokenurile și secretele sunt criptate cu DPAPI (DataProtectionScope.CurrentUser)."
+                               FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</local:ViewBase>

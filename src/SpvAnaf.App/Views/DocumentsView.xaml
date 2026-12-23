@@ -1,0 +1,159 @@
+<local:ViewBase x:Class="SpvAnaf.App.Views.DocumentsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:SpvAnaf.App.Views"
+             mc:Ignorable="d" d:DesignHeight="650" d:DesignWidth="1000">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Titlu + buton principal descărcare documente SPV -->
+        <Grid Grid.Row="0" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Documente SPV (Recipise, Somații, Notificări, Răspunsuri)" FontSize="22" FontWeight="Bold"
+                       Foreground="{DynamicResource Brush.Purple}" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" x:Name="SyncSpvDocsButton" Content="Descarcă documentele din SPV"
+                    Style="{StaticResource Button.Purple}" Click="SyncSpvDocs_Click" MinWidth="220" Padding="16,9"/>
+        </Grid>
+
+        <!-- Filtre -->
+        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Tip document -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock Text="Tip:" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource Brush.TextSecondary}"/>
+                    <ComboBox x:Name="TypeFilter" Width="180" SelectionChanged="Filter_Changed"
+                              Background="{DynamicResource Brush.Surface}"
+                              Foreground="{DynamicResource Brush.TextPrimary}"
+                              BorderBrush="{DynamicResource Brush.Border}" Padding="6,4"/>
+                </StackPanel>
+
+                <!-- Perioadă - De la -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock Text="De la:" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource Brush.TextSecondary}"/>
+                    <DatePicker x:Name="DateFrom" Width="130" SelectedDateChanged="Filter_Changed"/>
+                </StackPanel>
+
+                <!-- Perioadă - Până la -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock Text="Până la:" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource Brush.TextSecondary}"/>
+                    <DatePicker x:Name="DateTo" Width="130" SelectedDateChanged="Filter_Changed"/>
+                </StackPanel>
+
+                <!-- Căutare -->
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock Text="Caută:" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource Brush.TextSecondary}"/>
+                    <TextBox x:Name="SearchBox" Width="180" TextChanged="SearchBox_TextChanged"
+                             Background="{DynamicResource Brush.Surface}"
+                             Foreground="{DynamicResource Brush.TextPrimary}"
+                             BorderBrush="{DynamicResource Brush.Border}" Padding="6,4"
+                             ToolTip="Caută în subiect, emitent, CUI, număr mesaj"/>
+                </StackPanel>
+
+                <!-- Doar necitite -->
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <CheckBox x:Name="UnreadOnlyCheck" Content="Doar necitite"
+                              Checked="Filter_Changed" Unchecked="Filter_Changed"
+                              VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextPrimary}"/>
+                </StackPanel>
+
+                <!-- Status -->
+                <TextBlock Grid.Column="5" x:Name="StatusText" VerticalAlignment="Center" Margin="8,0"
+                           Foreground="{DynamicResource Brush.TextSecondary}" FontSize="13"
+                           TextWrapping="Wrap"/>
+
+                <!-- Reset filtre -->
+                <Button Grid.Column="6" Content="Resetează" Padding="10,6"
+                        Click="ResetFilters_Click" Style="{StaticResource Button.Secondary}"
+                        HorizontalAlignment="Right"/>
+            </Grid>
+        </Border>
+
+        <!-- Grid documente -->
+        <DataGrid Grid.Row="2" x:Name="DocumentsGrid" Style="{StaticResource DataGrid.Modern}"
+                  IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
+                  SelectionChanged="DocumentsGrid_SelectionChanged"
+                  MouseDoubleClick="DocumentsGrid_MouseDoubleClick">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Data primire" Binding="{Binding MessageDate}" Width="140" MinWidth="120"/>
+                <DataGridTextColumn Header="Tip document" Binding="{Binding MessageType}" Width="150" MinWidth="120"/>
+                <DataGridTextColumn Header="Subiect / Detalii" Binding="{Binding Subject}" Width="*" MinWidth="250"/>
+                <DataGridTextColumn Header="Emitent CIF" Binding="{Binding SenderCif}" Width="110" MinWidth="90"/>
+                <DataGridTextColumn Header="Receptor CIF" Binding="{Binding ReceiverCif}" Width="110" MinWidth="90"/>
+                <DataGridTextColumn Header="ID mesaj" Binding="{Binding ExternalMessageId}" Width="130" MinWidth="110"/>
+                <DataGridTextColumn Header="ID descărcare" Binding="{Binding DownloadId}" Width="130" MinWidth="110"/>
+                <DataGridTextColumn Header="Stare" Binding="{Binding Status}" Width="90" MinWidth="70"/>
+                <DataGridTemplateColumn Header="Citit" Width="55" MinWidth="50">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsRead, Mode=OneWay}" IsEnabled="False"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Fișier" Width="75" MinWidth="60">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="PDF/ZIP" Foreground="{DynamicResource Brush.Accent}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       FontWeight="Medium" Visibility="{Binding HasFile, Converter={StaticResource BoolToVis}}"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Butoane acțiuni pe documentul selectat -->
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,12,0,0">
+            <Button x:Name="PreviewButton" Content="Previzualizare" Margin="0,0,8,0" Padding="12,6"
+                    Click="PreviewFile_Click" IsEnabled="False" Style="{StaticResource Button.Primary}"/>
+            <Button x:Name="DownloadButton" Content="Descarcă atașament ZIP/PDF" Margin="0,0,8,0" Padding="12,6"
+                    Click="DownloadDocument_Click" IsEnabled="False" Style="{StaticResource Button.Secondary}"/>
+            <Button x:Name="OpenFileButton" Content="Deschide fișier" Margin="0,0,8,0" Padding="12,6"
+                    Click="OpenFile_Click" IsEnabled="False" Style="{StaticResource Button.Secondary}"/>
+            <Button x:Name="PayloadButton" Content="Vezi detalii payload" Margin="0,0,8,0" Padding="12,6"
+                    Click="ShowPayload_Click" IsEnabled="False" Style="{StaticResource Button.Secondary}"/>
+            <Button x:Name="OpenFolderButton" Content="Deschide folder" Margin="0,0,8,0" Padding="12,6"
+                    Click="OpenFolder_Click" Style="{StaticResource Button.Secondary}"/>
+            <Button x:Name="RefreshButton" Content="Reîmprospătează" Margin="0,0,8,0" Padding="12,6"
+                    Click="Refresh_Click" Style="{StaticResource Button.Secondary}"/>
+            <Button x:Name="ExportCsvButton" Content="Exportă CSV" Margin="0,0,8,0" Padding="12,6"
+                    Click="ExportCsv_Click" Style="{StaticResource Button.Secondary}"/>
+        </StackPanel>
+
+        <!-- Paginare -->
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+            <TextBlock x:Name="PageInfo" VerticalAlignment="Center"
+                       Foreground="{DynamicResource Brush.TextSecondary}" FontSize="13"
+                       Text="0 documente"/>
+            <Button x:Name="PrevButton" Content="‹ Înapoi" Margin="16,0,4,0" Padding="10,4"
+                    Click="PrevPage_Click" IsEnabled="False" Style="{StaticResource Button.Secondary}"/>
+            <Button x:Name="NextButton" Content="Înainte ›" Margin="4,0,4,0" Padding="10,4"
+                    Click="NextPage_Click" IsEnabled="False" Style="{StaticResource Button.Secondary}"/>
+        </StackPanel>
+    </Grid>
+</local:ViewBase>

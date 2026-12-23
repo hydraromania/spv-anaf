@@ -1,0 +1,5 @@
+{ "mesaje": [
+  { "id": "MSG-001", "data_creare": "202612011030", "tip": "FACTURA PRIMITA", "detalii": "Factura RO-F-100", "cif_emitent": "RO10000001", "cif_receptor": "RO12345678", "id_solicitare": "DL-001", "status": "nou" },
+  { "id": "MSG-002", "data_creare": "202612021100", "tip": "POPRIRE", "detalii": "Poprire fiscala ANAF", "cif_emitent": "RO10000001", "cif_receptor": "RO12345678", "id_solicitare": "DL-002", "status": "alerta" },
+  { "id": "MSG-003", "data_creare": "202612030900", "tip": "SOMATIE", "detalii": "Somatie plata", "cif_emitent": "RO10000001", "cif_receptor": "RO12345678" }
+] }

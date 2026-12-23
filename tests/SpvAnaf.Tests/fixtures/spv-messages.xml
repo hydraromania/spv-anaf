@@ -1,0 +1,4 @@
+<header cui="RO12345678" titlu="Mesaje SPV" numar_total_inregistrari="2">
+  <mesaj id="MSG-XML-1" data_creare="202612041200" tip="COMUNICARE" detalii="Comunicare ANAF" cif_emitent="RO10000001" cif_receptor="RO12345678" id_solicitare="DL-XML" status="nou"/>
+  <mesaj id="MSG-XML-2" data_creare="202612051200" tip="EROARE FACTURA" detalii="Eroare validare factura" cif_emitent="RO10000001" cif_receptor="RO12345678" id_solicitare="DL-XML-2"/>
+</header>
