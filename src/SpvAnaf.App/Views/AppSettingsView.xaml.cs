@@ -50,7 +50,7 @@ public sealed partial class AppSettingsView : ViewBase
         SyncIntervalDaysBox.Text = settings.SyncIntervalDays.ToString(CultureInfo.InvariantCulture);
         AutoSyncMinutesBox.Text = settings.AutoSyncMinutes.ToString(CultureInfo.InvariantCulture);
         var asmVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3);
-        VersionText.Text = $"Versiune {asmVer ?? settings.Version ?? "1.0.1"}";
+        VersionText.Text = $"Versiune {asmVer ?? settings.Version ?? "1.0.2"}";
         StatusText.Text = string.Empty;
     }
 

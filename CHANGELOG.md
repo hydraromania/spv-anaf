@@ -1,5 +1,21 @@
 # Changelog
 
+## [v1.0.2] - 2026-12-23
+
+### Adăugat
+- **Fișa Rol / Fișa Sintetică Simplificată**: recunoaștere completă și a **Fișei Sintetice Simplificate** ANAF (ex. `964660675.pdf`), nu doar a Fișei Rol standard.
+- Solicitare **Fișa Rol** direct din aplicație (SPV), sincronizare automată a mesajelor și descărcare automată a ultimului PDF primit din secțiunea **Fișa Rol**.
+- Selector de documente Fișa Rol (toate PDF-urile recepționate, sortate corect `dd.MM.yyyy HH:mm:ss`), cu buton **Reîncarcă local**.
+- Parser PDF local (fără dependențe externe) pentru layout-ul oficial ANAF: extrage **toate conturile (inclusiv coduri scurte cu 1–4 cifre, ex. `1 Taxa pe valoarea adaugata`)**, totaluri per cont și pe întregul CUI, **35+ mișcări** (plăți, declarații, compensații).
+- 4 carduri KPI: **Restanțe** (col. 7), **Plăți în plus / surplus** (col. 12–13), **Accesorii neinstituite** (col. 8–9), **Total încasări** (col. 11).
+- Două tab-uri: **Situație pe conturi** și **Istoric mișcări** (filtrabil pe cont), cu badge-uri colorate pe rânduri.
+- Generare automată a **solicitării de compensare** (text umanizat, fără watermark, sumele oficiale reale), copiabilă în clipboard cu un click.
+
+### Reparări
+- Conturile ANAF cu cod scurt (`1`, TVA) nu mai sunt ignorate de parser — totalurile oficiale (`Total impozit`, `Total cod fiscal`) și mișcările sunt acum afișate corect.
+- Linii negre din header-ele tabelelor (`DataGrid`): stil implicit global `DataGridColumnHeader` cu separatoare eliminate.
+- Documentele Fișa Rol nu mai dispar din lista de selecție (sortare corectă după data ANAF + buton de reîncărcare).
+
 ## [v1.0.1] - 2026-12-23
 
 ### Adăugat

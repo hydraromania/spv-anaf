@@ -42,7 +42,7 @@
                              PreviewTextInput="DigitsOnly_PreviewTextInput" LostFocus="AutoSyncMinutesBox_LostFocus"/>
 
                     <!-- Versiune -->
-                    <TextBlock x:Name="VersionText" Text="Versiune 1.0.1" FontSize="13" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,16,0,4"/>
+                    <TextBlock x:Name="VersionText" Text="Versiune 1.0.2" FontSize="13" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,16,0,4"/>
 
                     <!-- Acțiune -->
                     <Button x:Name="SaveButton" Content="Salvează setări" Click="Save_Click" Style="{StaticResource Button.Primary}"

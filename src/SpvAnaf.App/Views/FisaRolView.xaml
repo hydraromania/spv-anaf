@@ -5,7 +5,7 @@
             xmlns:d="http://schemas.openxmlformats.org/expression/blend/2008"
             xmlns:local="clr-namespace:SpvAnaf.App.Views"
             mc:Ignorable="d"
-            d:DesignHeight="720" d:DesignWidth="1100">
+            d:DesignHeight="820" d:DesignWidth="1120">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid Margin="24">
             <Grid.RowDefinitions>
@@ -14,114 +14,188 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- Antet -->
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,20">
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,14">
                 <Path Data="{StaticResource Icon.FisaRol}" Width="24" Height="24"
                       Stroke="{DynamicResource Brush.Purple}" StrokeThickness="1.6"
                       VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <TextBlock Text="Fișa Rol / Fișa Fiscală" FontSize="24" FontWeight="Bold"
-                           Foreground="{DynamicResource Brush.Purple}" VerticalAlignment="Center"/>
+                <StackPanel>
+                    <TextBlock Text="Fișa Rol / Fișa Sintetică Simplificată" FontSize="22" FontWeight="Bold"
+                               Foreground="{DynamicResource Brush.Purple}"/>
+                    <TextBlock x:Name="SubtitleText" FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}"
+                               Text="Restanțe, plăți în plus, accesorii neinstituite și istoric fiscal din ANAF SPV."/>
+                </StackPanel>
             </StackPanel>
 
-            <TextBlock Grid.Row="1" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,16"
-                       Foreground="{DynamicResource Brush.TextSecondary}"
-                       Text="Solicită direct Fișa Rol (fișa fiscală platitor) către ANAF SPV. Se analizează întotdeauna ultima Fișă Rol primită în documente. Se afișează tabele cu cât este de plată pe fiecare cont și, dacă există diferențe (plăți în plus pe un cont, datorii pe altele), se generează o solicitare de compensare pentru Trezorerie."/>
-
-            <!-- Formular solicitare -->
-            <Border Grid.Row="2" Style="{StaticResource Card}" Padding="14" Margin="0,0,0,16">
+            <!-- Bară acțiuni + selector document -->
+            <Border Grid.Row="1" Style="{StaticResource Card}" Padding="14" Margin="0,0,0,14">
                 <StackPanel>
-                    <TextBlock Text="Solicitare Fișa Rol" FontSize="14" FontWeight="SemiBold"
-                               Foreground="{DynamicResource Brush.TextPrimary}" Margin="0,0,0,10"/>
-                    <WrapPanel>
-                        <TextBlock Text="CUI:" VerticalAlignment="Center" Margin="0,0,6,0"
-                                   Foreground="{DynamicResource Brush.TextSecondary}"/>
-                        <TextBox x:Name="CuiBox" Width="140" Margin="0,0,16,0"
+                    <WrapPanel VerticalAlignment="Center">
+                        <TextBlock Text="CUI:" VerticalAlignment="Center" Margin="0,0,6,6"
+                                   Foreground="{DynamicResource Brush.TextSecondary}" FontWeight="SemiBold"/>
+                        <TextBox x:Name="CuiBox" Width="130" Margin="0,0,12,6"
                                  Background="{DynamicResource Brush.Surface}"
                                  Foreground="{DynamicResource Brush.TextPrimary}"
-                                 BorderBrush="{DynamicResource Brush.Border}" Padding="6,4"/>
+                                 BorderBrush="{DynamicResource Brush.Border}" Padding="8,5"/>
                         <Button x:Name="RequestButton" Content="Solicită Fișa Rol" Style="{StaticResource Button.Primary}"
-                                Click="Request_Click" MinWidth="160" Margin="0,0,8,0"/>
-                        <Button x:Name="RefreshDocsButton" Content="Reîmprospătează documente" Style="{StaticResource Button.Secondary}"
-                                Click="RefreshDocs_Click" MinWidth="170"/>
+                                Click="Request_Click" MinWidth="150" Margin="0,0,8,6"/>
+                        <Button x:Name="SyncDocsButton" Content="Sincronizează SPV" Style="{StaticResource Button.Secondary}"
+                                Click="SyncDocs_Click" MinWidth="150" Margin="0,0,8,6"/>
+                        <Button x:Name="RefreshDocsButton" Content="Reîncarcă local" Style="{StaticResource Button.Secondary}"
+                                Click="RefreshDocs_Click" MinWidth="130" Margin="0,0,12,6"/>
+                        <Button x:Name="OpenPdfButton" Content="Deschide PDF" Style="{StaticResource Button.Secondary}"
+                                Click="OpenPdf_Click" MinWidth="120" Margin="0,0,0,6" IsEnabled="False"/>
                     </WrapPanel>
+
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Document analizat:" VerticalAlignment="Center"
+                                   Margin="0,0,10,0" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Brush.TextSecondary}"/>
+                        <ComboBox Grid.Column="1" x:Name="DocumentSelector"
+                                  DisplayMemberPath="DisplayText"
+                                  SelectionChanged="DocumentSelector_SelectionChanged"
+                                  Padding="8,5" MinWidth="320"
+                                  Background="{DynamicResource Brush.Surface}"
+                                  Foreground="{DynamicResource Brush.TextPrimary}"
+                                  BorderBrush="{DynamicResource Brush.Border}"/>
+                    </Grid>
+
                     <TextBlock x:Name="RequestStatusText" FontSize="12" Margin="0,8,0,0"
                                Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
-            <!-- Ultima Fișa Rol primită -->
-            <Border Grid.Row="3" Style="{StaticResource Card}" Padding="14" Margin="0,0,0,16">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="Ultima Fișa Rol primită (analiză automată)" FontSize="14" FontWeight="SemiBold"
-                               Foreground="{DynamicResource Brush.TextPrimary}" Margin="0,0,0,10"/>
-                    <TextBlock Grid.Row="1" x:Name="LatestFisaInfo" FontSize="12"
-                               Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap"
-                               Text="Nu s-a încărcat încă nicio Fișă Rol. Apăsați „Reîmprospătează documente” pentru a analiza cele mai recente documente SPV."/>
-                </Grid>
+            <!-- KPI Carduri (4 coloane, fără suprapunere) -->
+            <UniformGrid Grid.Row="2" Columns="4" Margin="0,0,0,14">
+                <Border Background="{DynamicResource Brush.AlertSurface}" BorderBrush="{DynamicResource Brush.Alert}"
+                        BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="RESTANȚE (DE PLATĂ)" FontSize="11" FontWeight="Bold"
+                                   Foreground="{DynamicResource Brush.Alert}"/>
+                        <TextBlock x:Name="TotalDatoriiText" Text="0,00 RON" FontSize="22" FontWeight="Bold"
+                                   Foreground="{DynamicResource Brush.Alert}" Margin="0,4,0,2"/>
+                        <TextBlock x:Name="DatoriiSubText" Text="Obligații neachitate (col. 7)" FontSize="11"
+                                   Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{DynamicResource Brush.SuccessSurface}" BorderBrush="{DynamicResource Brush.Success}"
+                        BorderThickness="1" CornerRadius="8" Padding="14" Margin="4,0,4,0">
+                    <StackPanel>
+                        <TextBlock Text="PLĂȚI ÎN PLUS (SURPLUS)" FontSize="11" FontWeight="Bold"
+                                   Foreground="{DynamicResource Brush.Success}"/>
+                        <TextBlock x:Name="TotalDisponibilText" Text="0,00 RON" FontSize="22" FontWeight="Bold"
+                                   Foreground="{DynamicResource Brush.Success}" Margin="0,4,0,2"/>
+                        <TextBlock x:Name="DisponibilSubText" Text="Disponibil pt. compensare (col. 12–13)" FontSize="11"
+                                   Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{DynamicResource Brush.WarningSurface}" BorderBrush="{DynamicResource Brush.Warning}"
+                        BorderThickness="1" CornerRadius="8" Padding="14" Margin="4,0,4,0">
+                    <StackPanel>
+                        <TextBlock Text="ACCESORII NEINSTITUITE" FontSize="11" FontWeight="Bold"
+                                   Foreground="{DynamicResource Brush.Warning}"/>
+                        <TextBlock x:Name="TotalAccesoriiText" Text="0,00 RON" FontSize="22" FontWeight="Bold"
+                                   Foreground="{DynamicResource Brush.Warning}" Margin="0,4,0,2"/>
+                        <TextBlock x:Name="AccesoriiSubText" Text="Dobânzi + penalități estimate (col. 8–9)" FontSize="11"
+                                   Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{DynamicResource Brush.BrandSoft}" BorderBrush="{DynamicResource Brush.Brand}"
+                        BorderThickness="1" CornerRadius="8" Padding="14" Margin="8,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="TOTAL ÎNCASĂRI" FontSize="11" FontWeight="Bold"
+                                   Foreground="{DynamicResource Brush.Brand}"/>
+                        <TextBlock x:Name="TotalIncasariText" Text="0,00 RON" FontSize="22" FontWeight="Bold"
+                                   Foreground="{DynamicResource Brush.Brand}" Margin="0,4,0,2"/>
+                        <TextBlock x:Name="IncasariSubText" Text="Din total obligații declarate (col. 6)" FontSize="11"
+                                   Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Explicație pe înțelesul tuturor -->
+            <Border Grid.Row="3" x:Name="ConclusionCard" Background="{DynamicResource Brush.InfoSurface}"
+                    BorderBrush="{DynamicResource Brush.Info}" BorderThickness="1" CornerRadius="8"
+                    Padding="14" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock x:Name="ConclusionTitle" Text="Situație fiscală" FontSize="13" FontWeight="Bold"
+                               Foreground="{DynamicResource Brush.Info}"/>
+                    <TextBlock x:Name="CompensationHint" FontSize="12.5" Margin="0,4,0,0"
+                               Foreground="{DynamicResource Brush.TextPrimary}" TextWrapping="Wrap"
+                               Text="Selectați sau sincronizați ultima Fișă Rol din SPV pentru a vedea interpretarea automată."/>
+                </StackPanel>
             </Border>
 
-            <!-- Tabele conturi -->
-            <Border Grid.Row="4" Style="{StaticResource Card}" Padding="14" Margin="0,0,0,16">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="Conturi și sume (analiză din ultima Fișa Rol)" FontSize="14" FontWeight="SemiBold"
-                               Foreground="{DynamicResource Brush.TextPrimary}" Margin="0,0,0,10"/>
-                    <DataGrid Grid.Row="1" x:Name="AccountsGrid" Style="{StaticResource DataGrid.Modern}"
-                              IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
-                              AutoGenerateColumns="False" MaxHeight="260">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Cod cont" Binding="{Binding Account}" Width="110"/>
-                            <DataGridTextColumn Header="Denumire cont / obligație" Binding="{Binding Details}" Width="*"/>
-                            <DataGridTextColumn Header="Plăți efectuate" Binding="{Binding Plati, StringFormat=N2}" Width="130"/>
-                            <DataGridTextColumn Header="Datorii" Binding="{Binding Datorii, StringFormat=N2}" Width="130"/>
-                            <DataGridTextColumn Header="Sold" Binding="{Binding Sold, StringFormat=N2}" Width="120"/>
-                            <DataGridTextColumn Header="Monedă" Binding="{Binding Currency}" Width="70"/>
-                            <DataGridTextColumn Header="Status" Binding="{Binding Tip}" Width="*"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <!-- Sumar toturi: fiecare valoare pe randul sau, fara suprapunere -->
-                    <Border Grid.Row="2" Style="{StaticResource Card}" Padding="12" Margin="0,10,0,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="TOTAL PLĂȚI EFECTUATE" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource Brush.TextSecondary}"/>
-                            <TextBlock Grid.Row="0" Grid.Column="1" x:Name="TotalPlatiText" Text="0,00 RON" FontSize="14" FontWeight="Bold"
-                                       Foreground="{DynamicResource Brush.Brand}" HorizontalAlignment="Right"/>
+            <!-- Tab-uri: Situație pe conturi / Istoric mișcări -->
+            <Border Grid.Row="4" Style="{StaticResource Card}" Padding="14" Margin="0,0,0,14">
+                <TabControl Background="Transparent" BorderThickness="0">
+                    <TabItem Header="Situație pe conturi">
+                        <StackPanel Margin="0,10,0,0">
+                            <DataGrid x:Name="AccountsGrid" Style="{StaticResource DataGrid.Modern}"
+                                      IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
+                                      AutoGenerateColumns="False" MaxHeight="280">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Cod" Binding="{Binding Code}" Width="70"/>
+                                    <DataGridTextColumn Header="Impozit / Obligație fiscală" Binding="{Binding Details}" Width="*"/>
+                                    <DataGridTextColumn Header="Obligații (6)" Binding="{Binding ObligatieTotala, StringFormat=N2}" Width="105"/>
+                                    <DataGridTextColumn Header="Încasări (11)" Binding="{Binding Incasari, StringFormat=N2}" Width="105"/>
+                                    <DataGridTextColumn Header="Restanță (7)" Binding="{Binding Neachitata, StringFormat=N2}" Width="105"/>
+                                    <DataGridTextColumn Header="Dob.+Pen. (8+9)" Binding="{Binding Accesorii, StringFormat=N2}" Width="110"/>
+                                    <DataGridTextColumn Header="Plătit în plus (13)" Binding="{Binding Diferenta, StringFormat=N2}" Width="120"/>
+                                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="140"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock FontSize="11" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,8,0,0"
+                                       TextWrapping="Wrap"
+                                       Text="Legendă: Restanță (col. 7) = sume neachitate (datorie reală). Dob.+Pen. (col. 8–9) = accesorii calculate, încă neinstituite prin decizie. Plătit în plus (col. 13) = surplus disponibil pentru compensare. Contul 9908 reprezintă sume în curs de distribuire."/>
+                        </StackPanel>
+                    </TabItem>
 
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="TOTAL DATORII" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,6,0,0"/>
-                            <TextBlock Grid.Row="1" Grid.Column="1" x:Name="TotalDatoriiText" Text="0,00 RON" FontSize="14" FontWeight="Bold"
-                                       Foreground="{DynamicResource Brush.Alert}" HorizontalAlignment="Right" Margin="0,6,0,0"/>
-
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="DISPONIBIL PENTRU COMPENSARE" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,6,0,0"/>
-                            <TextBlock Grid.Row="2" Grid.Column="1" x:Name="TotalDisponibilText" Text="0,00 RON" FontSize="14" FontWeight="Bold"
-                                       Foreground="{DynamicResource Brush.Success}" HorizontalAlignment="Right" Margin="0,6,0,0"/>
-                        </Grid>
-                    </Border>
-                    <TextBlock Grid.Row="3" x:Name="CompensationHint" FontSize="12" Margin="0,12,0,0"
-                               Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap"/>
-                </Grid>
+                    <TabItem Header="Istoric mișcări">
+                        <StackPanel Margin="0,10,0,0">
+                            <WrapPanel Margin="0,0,0,8" VerticalAlignment="Center">
+                                <TextBlock Text="Filtrează după cont:" VerticalAlignment="Center" Margin="0,0,8,0"
+                                           Foreground="{DynamicResource Brush.TextSecondary}" FontWeight="SemiBold"/>
+                                <ComboBox x:Name="MovementAccountFilter" Width="260"
+                                          SelectionChanged="MovementAccountFilter_SelectionChanged"
+                                          Background="{DynamicResource Brush.Surface}"
+                                          Foreground="{DynamicResource Brush.TextPrimary}"
+                                          BorderBrush="{DynamicResource Brush.Border}" Padding="6,4"/>
+                                <TextBlock x:Name="MovementsCountText" Margin="14,0,0,0" VerticalAlignment="Center"
+                                           FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}"/>
+                            </WrapPanel>
+                            <DataGrid x:Name="MovementsGrid" Style="{StaticResource DataGrid.Modern}"
+                                      IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
+                                      AutoGenerateColumns="False" MaxHeight="340">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Cont" Binding="{Binding AccountCode}" Width="58"/>
+                                    <DataGridTextColumn Header="Document" Binding="{Binding Document}" Width="170"/>
+                                    <DataGridTextColumn Header="Tip" Binding="{Binding DocumentLabel}" Width="135"/>
+                                    <DataGridTextColumn Header="Scadență" Binding="{Binding Scadenta}" Width="90"/>
+                                    <DataGridTextColumn Header="Data plății" Binding="{Binding DataPlatii}" Width="90"/>
+                                    <DataGridTextColumn Header="Obligație" Binding="{Binding ObligatiePlata, StringFormat=N2}" Width="85"/>
+                                    <DataGridTextColumn Header="Neachitat" Binding="{Binding Neachitata, StringFormat=N2}" Width="85"/>
+                                    <DataGridTextColumn Header="Dob." Binding="{Binding Dobanda, StringFormat=N2}" Width="55"/>
+                                    <DataGridTextColumn Header="Pen." Binding="{Binding Penalitati, StringFormat=N2}" Width="55"/>
+                                    <DataGridTextColumn Header="Tip înc." Binding="{Binding IncasariAtribut}" Width="75"/>
+                                    <DataGridTextColumn Header="Încasări" Binding="{Binding Incasari, StringFormat=N2}" Width="85"/>
+                                    <DataGridTextColumn Header="Diferență" Binding="{Binding Diferenta, StringFormat=N2}" Width="85"/>
+                                    <DataGridTextColumn Header="Modul" Binding="{Binding Modul}" Width="60"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </TabItem>
+                </TabControl>
             </Border>
 
             <!-- Generează mesaj compensare -->
@@ -129,10 +203,10 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <StackPanel Grid.Row="0" Orientation="Horizontal">
-                        <TextBlock Text="Mesaj de compensare (Trezorerie)" FontSize="14" FontWeight="SemiBold"
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="Cerere / Email de compensare (Trezorerie)" FontSize="14" FontWeight="SemiBold"
                                    Foreground="{DynamicResource Brush.TextPrimary}" Margin="0,0,16,0" VerticalAlignment="Center"/>
                         <Button x:Name="GenerateMessageButton" Content="Generează mesaj" Style="{StaticResource Button.Success}"
                                 Click="GenerateMessage_Click" IsEnabled="False" MinWidth="150" Margin="0,0,8,0"/>
@@ -140,11 +214,11 @@
                                 Click="Copy_Click" IsEnabled="False" MinWidth="100"/>
                     </StackPanel>
                     <TextBox Grid.Row="1" x:Name="CompensationMessageBox" IsReadOnly="True" AcceptsReturn="True"
-                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12" Padding="8"
+                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12" Padding="10"
                              Background="{DynamicResource Brush.Surface}"
                              Foreground="{DynamicResource Brush.TextPrimary}"
                              BorderBrush="{DynamicResource Brush.Border}"
-                             Height="200"/>
+                             Height="210"/>
                 </Grid>
             </Border>
         </Grid>

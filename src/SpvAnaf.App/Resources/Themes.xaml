@@ -336,8 +336,14 @@
   </Style>
 
   <!-- ============================================================
-       DATAGRID - MODERNIZAT
+       GRIDURI MODERNE (DataGrid)
        ============================================================ -->
+  <Style TargetType="DataGridColumnHeader">
+    <Setter Property="SeparatorVisibility" Value="Collapsed" />
+    <Setter Property="SeparatorBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
   <Style x:Key="DataGrid.Modern" TargetType="DataGrid">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />

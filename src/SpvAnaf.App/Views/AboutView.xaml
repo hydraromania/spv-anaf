@@ -28,7 +28,7 @@
                     <TextBlock Text="0724 693.768" FontSize="14" FontWeight="SemiBold"
                                Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,16"
                                HorizontalAlignment="Stretch" TextAlignment="Right"/>
-                    <TextBlock Text="Versiune 1.0.1" FontSize="14" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,16"/>
+                    <TextBlock Text="Versiune 1.0.2" FontSize="14" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,16"/>
                     <TextBlock Text="Aplicație desktop Windows modernă multi-CUI pentru ANAF SPV, e-Factura și e-Transport cu stocare securizată DPAPI."
                                FontSize="14" Foreground="{DynamicResource Brush.TextPrimary}" TextWrapping="Wrap" Margin="0,0,0,16"/>
                     <TextBlock Text="Datele sunt stocate în %APPDATA%\%SPV_ANAF%. Tokenurile și secretele sunt criptate cu DPAPI (DataProtectionScope.CurrentUser)."
