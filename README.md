@@ -40,5 +40,6 @@ Dezvoltată de **HydraROMANIA**
 Email: office@hydraromania.ro
 Tel: 0724 693.768
 
----
-*Construită pentru Windows 10/11.*
+## Suport sisteme de operare
+- **Windows:** Windows 10, Windows 11 (nativ, .NET 10 WPF cu WebView2).
+- **macOS / Linux:** Rulare posibilă prin intermediul unei mașini virtuale Windows sau compatibilitate (ex. Parallels Desktop, VMware Fusion, CrossOver).
