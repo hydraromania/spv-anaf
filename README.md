@@ -41,5 +41,4 @@ Email: office@hydraromania.ro
 Tel: 0724 693.768
 
 ## Suport sisteme de operare
-- **Windows:** Windows 10, Windows 11 (nativ, .NET 10 WPF cu WebView2).
-- **macOS / Linux:** Rulare posibilă prin intermediul unei mașini virtuale Windows sau compatibilitate (ex. Parallels Desktop, VMware Fusion, CrossOver).
+- **Windows 10 (1809+) / Windows 11 (x64):** nativ, .NET 10 WPF (folosește `curl.exe` / Schannel din Windows și Edge WebView2 Runtime).
