@@ -1,4 +1,4 @@
-# SPV ANAF v1.0.2
+# SPV ANAF v1.0.3
 
 Aplicație desktop modernă (WPF, .NET 10) pentru managementul relației cu ANAF SPV, RO e-Factura, RO e-Transport și Fișa Rol fiscală.
 
