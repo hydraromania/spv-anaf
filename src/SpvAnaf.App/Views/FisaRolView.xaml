@@ -40,8 +40,8 @@
                                  Background="{DynamicResource Brush.Surface}"
                                  Foreground="{DynamicResource Brush.TextPrimary}"
                                  BorderBrush="{DynamicResource Brush.Border}" Padding="8,5"/>
-                        <Button x:Name="RequestButton" Content="Solicită Fișa Rol" Style="{StaticResource Button.Primary}"
-                                Click="Request_Click" MinWidth="150" Margin="0,0,8,6"/>
+                        <Button x:Name="RequestButton" Content="SOLICITĂ FIȘA ROL" Style="{StaticResource Button.Primary}"
+                                Click="Request_Click" MinWidth="165" Margin="0,0,8,6"/>
                         <Button x:Name="SyncDocsButton" Content="Sincronizează SPV" Style="{StaticResource Button.Secondary}"
                                 Click="SyncDocs_Click" MinWidth="150" Margin="0,0,8,6"/>
                         <Button x:Name="RefreshDocsButton" Content="Reîncarcă local" Style="{StaticResource Button.Secondary}"

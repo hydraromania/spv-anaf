@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -12,7 +13,7 @@ using SpvAnaf.App.Services;
 
 namespace SpvAnaf.App.Views;
 
-/// <summary>Dashboard modern cu KPI-uri, grafice vizuale, acțiuni rapide și jurnal activitate.</summary>
+/// <summary>Dashboard modern cu KPI-uri, grafice scalate relativ, acțiuni rapide și jurnal activitate.</summary>
 public sealed partial class DashboardView : ViewBase
 {
     private SyncService? _sync;
@@ -38,52 +39,48 @@ public sealed partial class DashboardView : ViewBase
         var sent = Store.LoadSentInvoices(Profile.CUI, Profile.Slug);
         var messages = Store.LoadMessages(Profile.CUI, Profile.Slug);
         var etransport = Store.LoadEtransportNotifications(Profile.CUI, Profile.Slug);
+        var requests = Store.LoadRequestHistory(Profile.CUI, Profile.Slug);
 
         var now = DateTime.Now;
-        var receivedTotal = received.Count;
-        var receivedThisMonth = received.Count(i =>
-        {
-            if (!DateTime.TryParse(i.IssueDate, out var d)) return false;
-            return d.Year == now.Year && d.Month == now.Month;
-        });
-        var sentTotal = sent.Count;
-        var sentThisMonth = sent.Count(i =>
-        {
-            if (!DateTime.TryParse(i.IssueDate, out var d)) return false;
-            return d.Year == now.Year && d.Month == now.Month;
-        });
+        var receivedThisMonth = received.Where(i => IsCurrentMonth(i.IssueDate, now)).ToList();
+        var sentThisMonth = sent.Where(i => IsCurrentMonth(i.IssueDate, now)).ToList();
         var unreadCount = messages.Count(m => !m.IsRead);
         var alertTypes = new[] { "POPRIRE", "EROARE", "SOMATIE" };
         var alerts = messages.Count(m => alertTypes.Any(t => m.MessageType.Contains(t, StringComparison.OrdinalIgnoreCase)));
-        var etransportTotal = etransport.Count;
-        var etransportThisMonth = etransport.Count(e =>
-        {
-            if (!DateTime.TryParse(e.Data, out var d)) return false;
-            return d.Year == now.Year && d.Month == now.Month;
-        });
+        var etransportThisMonth = etransport.Count(e => IsCurrentMonth(e.Data, now));
 
-        CardReceivedTotal.Text = receivedTotal.ToString();
-        CardReceivedMonth.Text = $"luna curentă: {receivedThisMonth}";
-        CardSentTotal.Text = sentTotal.ToString();
-        CardSentMonth.Text = $"luna curentă: {sentThisMonth}";
-        CardUnread.Text = unreadCount.ToString();
+        CardReceivedTotal.Text = received.Count.ToString(CultureInfo.InvariantCulture);
+        CardReceivedMonth.Text = $"luna curentă: {receivedThisMonth.Count}";
+        CardReceivedAmount.Text = $"total lună: {receivedThisMonth.Sum(i => i.TotalAmount ?? 0m):N2} RON";
+
+        CardSentTotal.Text = sent.Count.ToString(CultureInfo.InvariantCulture);
+        CardSentMonth.Text = $"luna curentă: {sentThisMonth.Count}";
+        CardSentAmount.Text = $"total lună: {sentThisMonth.Sum(i => i.TotalAmount ?? 0m):N2} RON";
+
+        CardUnread.Text = unreadCount.ToString(CultureInfo.InvariantCulture);
         CardAlerts.Text = $"alerte: {alerts}";
-        CardUnreadCount.Text = $"necitite: {unreadCount}";
-        CardEtransport.Text = etransportTotal.ToString();
+        CardMessagesTotal.Text = $"total mesaje: {messages.Count}";
+
+        CardEtransport.Text = etransport.Count.ToString(CultureInfo.InvariantCulture);
         CardEtransportMonth.Text = $"luna curentă: {etransportThisMonth}";
-        CardLastSync.Text = string.IsNullOrWhiteSpace(Profile.TokenLastSyncAt)
-            ? "Niciodată"
-            : Profile.TokenLastSyncAt;
-        
-        // Detalii ultima sincronizare
-        var lastSyncMsgCount = messages.Count(m => 
+
+        var downloadedReq = requests.Count(r => r.Status == "Descărcată");
+        var errorReq = requests.Count(r => r.Status.Contains("Eroare", StringComparison.OrdinalIgnoreCase));
+        CardRequestsTotal.Text = requests.Count.ToString(CultureInfo.InvariantCulture);
+        CardRequestsDetails.Text = $"descărcate: {downloadedReq} | erori: {errorReq}";
+
+        CardLastSync.Text = DateTimeOffset.TryParse(Profile.TokenLastSyncAt, out var lastSync)
+            ? lastSync.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)
+            : (string.IsNullOrWhiteSpace(Profile.TokenLastSyncAt) ? "Niciodată" : Profile.TokenLastSyncAt);
+
+        var recentMsgCount = messages.Count(m =>
             DateTimeOffset.TryParse(m.CreatedAt, out var dt) && dt > DateTimeOffset.Now.AddDays(-7));
-        CardLastSyncDetails.Text = $"{lastSyncMsgCount} mesaje noi în ultimele 7 zile";
+        CardLastSyncDetails.Text = $"{recentMsgCount} mesaje noi în ultimele 7 zile";
 
         CardTokenStatus.Text = Profile.TokenStatus;
         CardTokenExpires.Text = string.IsNullOrWhiteSpace(Profile.TokenExpiresAt)
-            ? ""
-            : $"Expiră: {(DateTimeOffset.TryParse(Profile.TokenExpiresAt, out var exp) ? exp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : Profile.TokenExpiresAt)}";
+            ? "fără expirare salvată"
+            : $"Expiră: {(DateTimeOffset.TryParse(Profile.TokenExpiresAt, out var exp) ? exp.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) : Profile.TokenExpiresAt)}";
 
         var downloadsDir = Store.GetDownloadsDirectory(Profile.CUI, Profile.Slug);
         var files = Directory.Exists(downloadsDir)
@@ -93,90 +90,123 @@ public sealed partial class DashboardView : ViewBase
         CardDownloadsSpace.Text = FormatBytes(totalBytes);
         CardDownloadsCount.Text = $"{files.Count} fișiere";
 
-        // Company status
-        CompanyBadge.Text = $"{Profile.Name} ({Profile.CUI})";
-        CompanyCuiText.Text = Profile.CUI;
+        CompanyBadge.Text = Profile.Name;
+        CompanyCuiText.Text = $"CUI: {Profile.CUI}";
         CompanyTypeText.Text = Profile.IsPersoanaFizica ? "Persoană Fizică (PF)" : "Persoană Juridică (PJ)";
         CompanyEnvText.Text = Profile.Environment;
+        CompanyCertText.Text = string.IsNullOrWhiteSpace(Profile.CertificateSubject)
+            ? "Certificat: neselectat"
+            : $"Certificat: {Profile.CertificateSubject}";
 
-        // Monthly chart data (last 6 months)
         LoadMonthlyChart(received, sent);
-        
-        // Message types chart
         LoadMessageTypesChart(messages);
+        LoadDailyTotals(received, sent);
 
         var log = Store.ReadSyncLog(Profile.CUI, Profile.Slug);
         var lines = log.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-        var recent = lines.Reverse().Take(15).Reverse();
-        JournalText.Text = string.Join(Environment.NewLine, recent);
-
-        // Valori facturi pe zile (ultimele 30 de zile)
-        LoadDailyTotals(received, sent);
+        var recent = lines.Reverse().Take(18).Reverse();
+        JournalText.Text = lines.Length == 0 ? "Nu există încă înregistrări în jurnalul de sincronizare." : string.Join(Environment.NewLine, recent);
     }
+
+    private static bool IsCurrentMonth(string? dateText, DateTime now) =>
+        DateTime.TryParse(dateText, out var d) && d.Year == now.Year && d.Month == now.Month;
 
     private void LoadMonthlyChart(List<SpvInvoice> received, List<SpvInvoice> sent)
     {
         var now = DateTime.Now;
-        var chartData = new ObservableCollection<MonthlyChartItem>();
-        
+        var raw = new List<(string Label, int Rec, int Sent)>();
         for (int i = 5; i >= 0; i--)
         {
             var monthDate = now.AddMonths(-i);
-            var monthKey = monthDate.ToString("yyyy-MM");
-            var monthLabel = monthDate.ToString("MMM yyyy", new System.Globalization.CultureInfo("ro-RO"));
-            
-            var receivedCount = received.Count(inv =>
-            {
-                if (!DateTime.TryParse(inv.IssueDate, out var d)) return false;
-                return d.Year == monthDate.Year && d.Month == monthDate.Month;
-            });
-            var sentCount = sent.Count(inv =>
-            {
-                if (!DateTime.TryParse(inv.IssueDate, out var d)) return false;
-                return d.Year == monthDate.Year && d.Month == monthDate.Month;
-            });
-            var total = receivedCount + sentCount;
-            var maxCount = Math.Max(1, Math.Max(receivedCount, sentCount));
-            
+            var monthLabel = monthDate.ToString("MMM yyyy", new CultureInfo("ro-RO"));
+            var rec = received.Count(inv => DateTime.TryParse(inv.IssueDate, out var d) && d.Year == monthDate.Year && d.Month == monthDate.Month);
+            var snt = sent.Count(inv => DateTime.TryParse(inv.IssueDate, out var d) && d.Year == monthDate.Year && d.Month == monthDate.Month);
+            raw.Add((monthLabel, rec, snt));
+        }
+
+        var maxTotal = Math.Max(1, raw.Max(x => x.Rec + x.Sent));
+        var chartData = new ObservableCollection<MonthlyChartItem>();
+        foreach (var (label, rec, snt) in raw)
+        {
+            var total = rec + snt;
             chartData.Add(new MonthlyChartItem
             {
-                Month = monthLabel,
-                ReceivedCount = receivedCount,
-                SentCount = sentCount,
+                Month = label,
+                ReceivedCount = rec,
+                SentCount = snt,
                 Total = total,
-                ReceivedWidth = new GridLength(maxCount > 0 ? (double)receivedCount / maxCount * 200 : 0, GridUnitType.Pixel),
-                SentWidth = new GridLength(maxCount > 0 ? (double)sentCount / maxCount * 200 : 0, GridUnitType.Pixel),
-                ReceivedTooltip = $"Primite: {receivedCount}",
-                SentTooltip = $"Trimise: {sentCount}"
+                ReceivedWidth = new GridLength(rec, GridUnitType.Star),
+                SentWidth = new GridLength(snt, GridUnitType.Star),
+                RemainingWidth = new GridLength(Math.Max(0, maxTotal - total), GridUnitType.Star),
+                ReceivedTooltip = $"Primite: {rec}",
+                SentTooltip = $"Trimise: {snt}"
             });
         }
-        
         MonthlyChartPanel.ItemsSource = chartData;
     }
 
     private void LoadMessageTypesChart(List<SpvMessage> messages)
     {
         var typeGroups = messages
-            .GroupBy(m => m.MessageType)
+            .GroupBy(m => string.IsNullOrWhiteSpace(m.MessageType) ? "(fără tip)" : m.MessageType)
             .OrderByDescending(g => g.Count())
-            .Take(10)
+            .Take(8)
             .ToList();
-        
+
         var maxCount = typeGroups.Count > 0 ? typeGroups.Max(g => g.Count()) : 1;
-        
         var chartData = new ObservableCollection<MessageTypeChartItem>();
         foreach (var group in typeGroups)
         {
+            var count = group.Count();
             chartData.Add(new MessageTypeChartItem
             {
                 Type = group.Key,
-                Count = group.Count(),
-                BarWidth = maxCount > 0 ? (double)group.Count() / maxCount * 250 : 0,
-                Tooltip = $"{group.Key}: {group.Count()} mesaje"
+                Count = count,
+                BarLength = new GridLength(count, GridUnitType.Star),
+                RemainderLength = new GridLength(Math.Max(0, maxCount - count), GridUnitType.Star),
+                Tooltip = $"{group.Key}: {count} mesaje"
             });
         }
-        
         MessageTypesChart.ItemsSource = chartData;
+    }
+
+    private void LoadDailyTotals(List<SpvInvoice> received, List<SpvInvoice> sent)
+    {
+        var now = DateTime.Now;
+        var raw = new List<(string Label, decimal Rec, decimal Sent)>();
+        var grandReceived = 0m;
+        var grandSent = 0m;
+
+        for (int i = 29; i >= 0; i--)
+        {
+            var day = now.AddDays(-i).Date;
+            var rec = received.Where(inv => DateTime.TryParse(inv.IssueDate, out var d) && d.Date == day).Sum(inv => inv.TotalAmount ?? 0m);
+            var snt = sent.Where(inv => DateTime.TryParse(inv.IssueDate, out var d) && d.Date == day).Sum(inv => inv.TotalAmount ?? 0m);
+            grandReceived += rec;
+            grandSent += snt;
+            raw.Add((day.ToString("dd.MM", new CultureInfo("ro-RO")), rec, snt));
+        }
+
+        var maxTotal = Math.Max(1m, raw.Max(x => x.Rec + x.Sent));
+        var chartData = new ObservableCollection<DailyTotalsItem>();
+        foreach (var (label, rec, snt) in raw)
+        {
+            var total = rec + snt;
+            chartData.Add(new DailyTotalsItem
+            {
+                Day = label,
+                ReceivedTotal = $"{rec:N2} RON",
+                SentTotal = $"{snt:N2} RON",
+                ReceivedWidth = new GridLength((double)rec, GridUnitType.Star),
+                SentWidth = new GridLength((double)snt, GridUnitType.Star),
+                RemainingWidth = new GridLength((double)Math.Max(0m, maxTotal - total), GridUnitType.Star),
+                ReceivedTooltip = $"Primite: {rec:N2} RON",
+                SentTooltip = $"Trimise: {snt:N2} RON"
+            });
+        }
+
+        DailyTotalsPanel.ItemsSource = chartData;
+        DailyTotalsGrandTotal.Text = $"Total 30 de zile: primite {grandReceived:N2} RON | trimise {grandSent:N2} RON";
     }
 
     private static string FormatBytes(long bytes)
@@ -293,15 +323,16 @@ public sealed partial class DashboardView : ViewBase
 
     private async Task RefreshAllAsync()
     {
+        if (_sync is null) return;
         try
         {
             SetSyncButtonsEnabled(false);
             StatusText.Text = "Reîmprospătare completă în curs…";
-            
+
             await _sync.SyncSpvMessagesOnlyAsync(cancellationToken: default);
             await _sync.SyncEfacturaAsync(cancellationToken: default);
             await _sync.SyncEtransportAsync(cancellationToken: default);
-            
+
             RefreshData();
             StatusText.Text = "Reîmprospătare completă finalizată.";
             ReportStatus?.Invoke(StatusText.Text);
@@ -345,37 +376,21 @@ public sealed partial class DashboardView : ViewBase
         window.ShowDialog();
     }
 
-    // Navigation handlers
-    private void GoToReceivedInvoices_Click(object sender, RoutedEventArgs e)
-        => NavigateTo("Facturi primite");
-
-    private void GoToSentInvoices_Click(object sender, RoutedEventArgs e)
-        => NavigateTo("Facturi trimise");
-
-    private void GoToDocuments_Click(object sender, RoutedEventArgs e)
-        => NavigateTo("Documente SPV");
-
-    private void GoToRequests_Click(object sender, RoutedEventArgs e)
-        => NavigateTo("Solicitări SPV");
-
-    private void GoToEtransport_Click(object sender, RoutedEventArgs e)
-        => NavigateTo("e-Transport");
-
-    private void GoToBackup_Click(object sender, RoutedEventArgs e)
-        => NavigateTo("Backup");
-
-    private void GoToAppSettings_Click(object sender, RoutedEventArgs e)
-        => NavigateTo("Setări aplicație");
-
-    private void GoToAbout_Click(object sender, RoutedEventArgs e)
-        => NavigateTo("Despre");
+    private void GoToReceivedInvoices_Click(object sender, RoutedEventArgs e) => NavigateTo("Facturi primite");
+    private void GoToSentInvoices_Click(object sender, RoutedEventArgs e) => NavigateTo("Facturi trimise");
+    private void GoToDocuments_Click(object sender, RoutedEventArgs e) => NavigateTo("Documente SPV");
+    private void GoToFisaRol_Click(object sender, RoutedEventArgs e) => NavigateTo("FIȘA ROL");
+    private void GoToSubmitDocuments_Click(object sender, RoutedEventArgs e) => NavigateTo("Trimite Documente");
+    private void GoToRequests_Click(object sender, RoutedEventArgs e) => NavigateTo("Solicitări SPV");
+    private void GoToEtransport_Click(object sender, RoutedEventArgs e) => NavigateTo("e-Transport");
+    private void GoToMessages_Click(object sender, RoutedEventArgs e) => NavigateTo("Mesaje SPV");
+    private void GoToBackup_Click(object sender, RoutedEventArgs e) => NavigateTo("Backup");
+    private void GoToAppSettings_Click(object sender, RoutedEventArgs e) => NavigateTo("Setări aplicație");
 
     private void NavigateTo(string sectionTitle)
     {
         if (Application.Current.MainWindow is MainWindow main)
-        {
             main.NavigateToSection(sectionTitle);
-        }
     }
 
     public sealed class MonthlyChartItem
@@ -386,6 +401,7 @@ public sealed partial class DashboardView : ViewBase
         public int Total { get; set; }
         public GridLength ReceivedWidth { get; set; }
         public GridLength SentWidth { get; set; }
+        public GridLength RemainingWidth { get; set; }
         public string ReceivedTooltip { get; set; } = "";
         public string SentTooltip { get; set; } = "";
     }
@@ -394,56 +410,9 @@ public sealed partial class DashboardView : ViewBase
     {
         public string Type { get; set; } = "";
         public int Count { get; set; }
-        public double BarWidth { get; set; }
+        public GridLength BarLength { get; set; }
+        public GridLength RemainderLength { get; set; }
         public string Tooltip { get; set; } = "";
-    }
-
-    private void LoadDailyTotals(List<SpvInvoice> received, List<SpvInvoice> sent)
-    {
-        var now = DateTime.Now;
-        var chartData = new ObservableCollection<DailyTotalsItem>();
-        var grandReceived = 0m;
-        var grandSent = 0m;
-
-        for (int i = 29; i >= 0; i--)
-        {
-            var day = now.AddDays(-i).Date;
-            var dayLabel = day.ToString("dd.MM", new System.Globalization.CultureInfo("ro-RO"));
-
-            var receivedSum = received
-                .Where(inv =>
-                {
-                    if (!DateTime.TryParse(inv.IssueDate, out var d)) return false;
-                    return d.Date == day;
-                })
-                .Sum(inv => inv.TotalAmount ?? 0);
-
-            var sentSum = sent
-                .Where(inv =>
-                {
-                    if (!DateTime.TryParse(inv.IssueDate, out var d)) return false;
-                    return d.Date == day;
-                })
-                .Sum(inv => inv.TotalAmount ?? 0);
-
-            grandReceived += receivedSum;
-            grandSent += sentSum;
-
-            var maxVal = Math.Max(1, Math.Max((double)receivedSum, (double)sentSum));
-            chartData.Add(new DailyTotalsItem
-            {
-                Day = dayLabel,
-                ReceivedTotal = receivedSum.ToString("N2") + " RON",
-                SentTotal = sentSum.ToString("N2") + " RON",
-                ReceivedWidth = new GridLength(maxVal > 0 ? (double)receivedSum / maxVal * 200 : 0, GridUnitType.Pixel),
-                SentWidth = new GridLength(maxVal > 0 ? (double)sentSum / maxVal * 200 : 0, GridUnitType.Pixel),
-                ReceivedTooltip = $"Primite: {receivedSum:N2} RON",
-                SentTooltip = $"Trimise: {sentSum:N2} RON"
-            });
-        }
-
-        DailyTotalsPanel.ItemsSource = chartData;
-        DailyTotalsGrandTotal.Text = $"Total 30 de zile: primite {grandReceived:N2} RON | trimise {grandSent:N2} RON";
     }
 
     public sealed class DailyTotalsItem
@@ -453,6 +422,7 @@ public sealed partial class DashboardView : ViewBase
         public string SentTotal { get; set; } = "";
         public GridLength ReceivedWidth { get; set; }
         public GridLength SentWidth { get; set; }
+        public GridLength RemainingWidth { get; set; }
         public string ReceivedTooltip { get; set; } = "";
         public string SentTooltip { get; set; } = "";
     }

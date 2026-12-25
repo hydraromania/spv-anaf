@@ -84,7 +84,7 @@ public sealed class AnafOAuthService(HttpClient httpClient)
         {
             var win = new Views.AnafOAuthWindow(url, redirectUri)
             {
-                Owner = Application.Current.MainWindow
+                Owner = GetActiveOwner()
             };
             if (win.ShowDialog() == true)
             {
@@ -169,6 +169,10 @@ public sealed class AnafOAuthService(HttpClient httpClient)
                 "verifică Setări aplicație.");
     }
 
+    private static Window? GetActiveOwner() =>
+        Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
+        ?? Application.Current?.MainWindow;
+
     private static string ExtractError(string body)
     {
         try
@@ -195,7 +199,7 @@ public sealed class AnafOAuthService(HttpClient httpClient)
             Width = 520,
             SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = Application.Current.MainWindow,
+            Owner = GetActiveOwner(),
             ResizeMode = ResizeMode.NoResize
         };
         var box = new TextBox { FontSize = 14, Padding = new Thickness(6, 4, 6, 4), Margin = new Thickness(0, 0, 0, 12) };

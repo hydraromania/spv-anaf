@@ -112,6 +112,12 @@ public partial class ProfileStore
     public void SaveRequestHistory(string cui, string slug, IEnumerable<SpvRequestHistory> history) =>
         SaveJson(CompanyFile(cui, slug, "requests.history.json"), history);
 
+    public List<SubmittedDocument> LoadSubmittedDocuments(string cui, string slug) =>
+        ReadList<SubmittedDocument>(CompanyFile(cui, slug, "submitted.documents.json"));
+
+    public void SaveSubmittedDocuments(string cui, string slug, IEnumerable<SubmittedDocument> documents) =>
+        SaveJson(CompanyFile(cui, slug, "submitted.documents.json"), documents);
+
     public void AppendSyncLog(string cui, string slug, string message, CompanyProfile? profile = null)
     {
         ArgumentNullException.ThrowIfNull(message);

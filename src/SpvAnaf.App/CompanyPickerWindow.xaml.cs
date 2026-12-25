@@ -68,7 +68,7 @@ public sealed partial class CompanyPickerWindow : Window
 
     private void Add_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new CompanyProfileEditor(null);
+        var dlg = new CompanyProfileEditor(null, _store);
         if (dlg.ShowDialog() == true)
         {
             _store.SaveProfile(dlg.Profile);
@@ -86,6 +86,7 @@ public sealed partial class CompanyPickerWindow : Window
         var copy = new CompanyProfile
         {
             CUI = item.CUI,
+            CNP = item.CNP,
             Name = item.Name,
             Slug = item.Slug,
             Environment = item.Environment,
@@ -98,9 +99,13 @@ public sealed partial class CompanyPickerWindow : Window
             TokenLastSyncAt = item.TokenLastSyncAt,
             TokenLastError = item.TokenLastError,
             ApiBaseUrl = item.ApiBaseUrl,
-            DownloadFolder = item.DownloadFolder
+            RedirectUri = item.RedirectUri,
+            DownloadFolder = item.DownloadFolder,
+            SubmitDocumentsFolder = item.SubmitDocumentsFolder,
+            CertificateThumbprint = item.CertificateThumbprint,
+            CertificateSubject = item.CertificateSubject
         };
-        var dlg = new CompanyProfileEditor(copy);
+        var dlg = new CompanyProfileEditor(copy, _store);
         if (dlg.ShowDialog() == true)
         {
             if (dlg.Profile.CUI != originalCui || dlg.Profile.Slug != originalSlug)
@@ -165,12 +170,15 @@ public sealed class CompanyProfileEditor : Window
     private readonly TextBox _accessTokenBox = new();
     private readonly TextBox _refreshTokenBox = new();
     private readonly TextBox _apiBaseUrlBox = new();
+    private readonly TextBlock _tokenStatusText = new();
+    private readonly ProfileStore? _store;
 
-    public CompanyProfileEditor(CompanyProfile? profile)
+    public CompanyProfileEditor(CompanyProfile? profile, ProfileStore? store = null)
     {
+        _store = store;
         Title = profile is null ? "Adaugă companie" : "Editează companie";
-        Width = 560;
-        Height = 640;
+        Width = 580;
+        Height = 680;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ResizeMode = ResizeMode.CanResize;
 
@@ -190,7 +198,11 @@ public sealed class CompanyProfileEditor : Window
             Profile.TokenLastSyncAt = profile.TokenLastSyncAt;
             Profile.TokenLastError = profile.TokenLastError;
             Profile.ApiBaseUrl = profile.ApiBaseUrl;
+            Profile.RedirectUri = profile.RedirectUri;
             Profile.DownloadFolder = profile.DownloadFolder;
+            Profile.SubmitDocumentsFolder = profile.SubmitDocumentsFolder;
+            Profile.CertificateThumbprint = profile.CertificateThumbprint;
+            Profile.CertificateSubject = profile.CertificateSubject;
         }
         else
         {
@@ -240,6 +252,84 @@ public sealed class CompanyProfileEditor : Window
         root.Children.Add(Label("RefreshToken:", row)); Grid.SetColumn(_refreshTokenBox, 1); root.Children.Add(_refreshTokenBox); Grid.SetRow(_refreshTokenBox, row++);
         root.Children.Add(Label("ApiBaseUrl (opțional):", row)); Grid.SetColumn(_apiBaseUrlBox, 1); root.Children.Add(_apiBaseUrlBox); Grid.SetRow(_apiBaseUrlBox, row++);
 
+        var tokenRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 4) };
+        var generateTokenBtn = new Button
+        {
+            Content = "Generează token",
+            MinWidth = 140,
+            Padding = new Thickness(12, 6, 12, 6),
+            Style = (Style)Application.Current.FindResource("Button.Primary")
+        };
+        _tokenStatusText.VerticalAlignment = VerticalAlignment.Center;
+        _tokenStatusText.Margin = new Thickness(10, 0, 0, 0);
+        _tokenStatusText.TextWrapping = TextWrapping.Wrap;
+        _tokenStatusText.FontSize = 11;
+        _tokenStatusText.SetResourceReference(TextBlock.ForegroundProperty, "Brush.TextSecondary");
+        _tokenStatusText.Text = $"Status: {Profile.TokenStatus}";
+
+        generateTokenBtn.Click += async (_, _) =>
+        {
+            Profile.CUI = _cuiBox.Text.Trim();
+            Profile.CNP = _cnpBox.Text.Trim();
+            Profile.Name = _nameBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(Profile.CUI) || string.IsNullOrWhiteSpace(Profile.Name))
+            {
+                MessageBox.Show("Completați CUI și Nume înainte de a genera tokenul.", "Validare",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            Profile.Slug = _slugBox.Text;
+            Profile.Environment = (string)_envBox.SelectedItem!;
+            Profile.ClientId = _clientIdBox.Text.Trim();
+            Profile.ClientSecret = _clientSecretBox.Text.Trim();
+            Profile.ApiBaseUrl = _apiBaseUrlBox.Text.Trim();
+
+            var clientStore = new AnafClientStore();
+            clientStore.Load();
+            clientStore.ApplyTo(Profile);
+
+            var redirect = string.IsNullOrWhiteSpace(Profile.RedirectUri)
+                ? AnafOAuthService.DefaultRedirectUri
+                : Profile.RedirectUri;
+
+            generateTokenBtn.IsEnabled = false;
+            _tokenStatusText.Text = "Se deschide autorizarea OAuth2 ANAF…";
+            try
+            {
+                var oauth = new AnafOAuthService(App.HttpClient);
+                var store = _store ?? new ProfileStore();
+                var ok = await oauth.AuthorizeInteractiveAsync(Profile, store, redirect);
+                if (ok)
+                {
+                    _clientIdBox.Text = Profile.ClientId;
+                    _clientSecretBox.Text = Profile.ClientSecret;
+                    _accessTokenBox.Text = Profile.AccessToken;
+                    _refreshTokenBox.Text = Profile.RefreshToken;
+                    _tokenStatusText.Text = $"Token generat ({Profile.TokenStatus}).";
+                }
+                else
+                {
+                    _tokenStatusText.Text = "Generare token anulată.";
+                }
+            }
+            catch (System.Exception ex)
+            {
+                _tokenStatusText.Text = $"Eroare: {ex.Message}";
+                MessageBox.Show($"Nu s-a putut genera tokenul:\n{ex.Message}",
+                    "Generează token", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                generateTokenBtn.IsEnabled = true;
+            }
+        };
+
+        tokenRow.Children.Add(generateTokenBtn);
+        tokenRow.Children.Add(_tokenStatusText);
+        Grid.SetColumnSpan(tokenRow, 2);
+        Grid.SetRow(tokenRow, row++);
+        root.Children.Add(tokenRow);
+
         _cuiBox.TextChanged += (_, _) => RecomputeSlug();
         _nameBox.TextChanged += (_, _) => RecomputeSlug();
 
@@ -271,7 +361,7 @@ public sealed class CompanyProfileEditor : Window
         buttons.Children.Add(cancel);
         root.Children.Add(buttons);
         Grid.SetColumnSpan(buttons, 2);
-        Grid.SetRow(buttons, row);
+        Grid.SetRow(buttons, row + 2);
 
         RecomputeSlug();
         Content = root;

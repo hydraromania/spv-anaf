@@ -12,9 +12,9 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="2*"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
+            <RowDefinition Height="*" MinHeight="120"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
@@ -125,22 +125,30 @@
                 <WrapPanel Grid.Row="0" Margin="0,0,0,8">
                     <TextBlock Text="Istoric cereri trimise" FontSize="13" FontWeight="SemiBold"
                                Foreground="{DynamicResource Brush.TextPrimary}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="HistoryCountText" Text="(0)" FontSize="12" Margin="8,0,0,0"
+                               Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center"/>
                     <Button x:Name="RefreshHistoryButton" Content="Reîmprospătează" Margin="16,0,0,0" Padding="10,4"
                             Click="RefreshHistory_Click" Style="{StaticResource Button.Secondary}"/>
                 </WrapPanel>
 
                 <DataGrid Grid.Row="2" x:Name="HistoryGrid" Style="{StaticResource DataGrid.Modern}"
                           IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
+                          MinHeight="180"
                           SelectionChanged="HistoryGrid_SelectionChanged" AutoGenerateColumns="False">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Data trimitere" Binding="{Binding DataTrimitereDisplay}" Width="160" MinWidth="140"/>
-                        <DataGridTextColumn Header="Tip cerere" Binding="{Binding TipCerere}" Width="180" MinWidth="150"/>
-                        <DataGridTextColumn Header="CUI/CNP" Binding="{Binding CuiSauCnp}" Width="110" MinWidth="90"/>
-                        <DataGridTextColumn Header="An" Binding="{Binding An}" Width="50" MinWidth="40"/>
-                        <DataGridTextColumn Header="Lună/Perioadă" Binding="{Binding PeriodDisplay}" Width="100" MinWidth="80"/>
-                        <DataGridTextColumn Header="ID solicitare" Binding="{Binding Id}" Width="140" MinWidth="120"/>
-                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100" MinWidth="80"/>
-                        <DataGridTextColumn Header="Fișier local" Binding="{Binding HasFileDisplay}" Width="100" MinWidth="80"/>
+                        <DataGridTextColumn Header="Data trimitere" Binding="{Binding DataTrimitereDisplay}" Width="135" MinWidth="120"/>
+                        <DataGridTextColumn Header="Tip cerere" Binding="{Binding TipCerere}" Width="190" MinWidth="140"/>
+                        <DataGridTextColumn Header="CUI/CNP" Binding="{Binding CuiSauCnp}" Width="105" MinWidth="85"/>
+                        <DataGridTextColumn Header="CUI pct. lucru" Binding="{Binding CuiPui}" Width="100" MinWidth="80"/>
+                        <DataGridTextColumn Header="Perioadă" Binding="{Binding PeriodDisplay}" Width="95" MinWidth="75"/>
+                        <DataGridTextColumn Header="Nr. înreg." Binding="{Binding NumarInregistrare}" Width="110" MinWidth="80"/>
+                        <DataGridTextColumn Header="Motiv" Binding="{Binding Motiv}" Width="120" MinWidth="80"/>
+                        <DataGridTextColumn Header="ID solicitare" Binding="{Binding Id}" Width="120" MinWidth="100"/>
+                        <DataGridTextColumn Header="ID mesaj SPV" Binding="{Binding MessageId}" Width="110" MinWidth="90"/>
+                        <DataGridTextColumn Header="Data răspuns" Binding="{Binding DataRaspunsDisplay}" Width="125" MinWidth="105"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="125" MinWidth="90"/>
+                        <DataGridTextColumn Header="Fișier local" Binding="{Binding FileDisplay}" Width="140" MinWidth="80"/>
+                        <DataGridTextColumn Header="Eroare / Detalii" Binding="{Binding Error}" Width="*" MinWidth="150"/>
                     </DataGrid.Columns>
                 </DataGrid>
             </Grid>

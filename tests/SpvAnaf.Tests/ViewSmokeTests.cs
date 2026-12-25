@@ -178,6 +178,75 @@ public sealed class ViewSmokeTests
                 Assert.True(combo.Items.Count >= 30);
 
                 Assert.True(((System.Windows.Controls.TextBox)view.FindName("CuiBox")!).Text == "12345678");
+
+                var historyGrid = (DataGrid)view.FindName("HistoryGrid")!;
+                Assert.Equal(13, historyGrid.Columns.Count);
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        });
+    }
+
+    [Fact]
+    public void SubmitDocumentsView_LoadsXaml_And_ScansPdfMetadata()
+    {
+        RunSta(() =>
+        {
+            var root = Path.Combine(Path.GetTempPath(), "spv_sub_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var pdfDir = Path.Combine(root, "declaratii");
+                Directory.CreateDirectory(pdfDir);
+                var pdfPath = Path.Combine(pdfDir, "D300_2026-12-01.pdf");
+                File.WriteAllText(pdfPath, "%PDF-1.7\n/CreationDate (D:20261201120000)\n/Type /Sig /ByteRange [0 10 20 30] /SubFilter /adbe.pkcs7.detached\n" + new string(' ', 220) + "\n%%EOF");
+
+                var store = new ProfileStore(root);
+                var profile = new CompanyProfile { CUI = "12345678", Name = "Test", Slug = "test", SubmitDocumentsFolder = pdfDir };
+                store.SaveProfile(profile);
+
+                var view = new SubmitDocumentsView();
+                view.SetContext(profile, store);
+
+                var grid = (DataGrid)view.FindName("DocumentsGrid")!;
+                var rows = ((System.Collections.ICollection)grid.ItemsSource).Cast<object>().ToList();
+                Assert.Single(rows);
+                Assert.Equal(10, grid.Columns.Count);
+
+                var scanned = DocumentSubmissionScanner.InspectPdf(pdfPath);
+                Assert.Equal("D300", scanned.DocumentType);
+                Assert.Equal("2026-12-01", scanned.DocumentDate);
+                Assert.True(scanned.IsValid);
+                Assert.True(scanned.IsSigned);
+                Assert.Equal("Pregătit", scanned.Status);
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        });
+    }
+
+    [Fact]
+    public void DashboardView_LoadsXaml_WithoutErrors()
+    {
+        RunSta(() =>
+        {
+            var root = Path.Combine(Path.GetTempPath(), "spv_dash_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var store = new ProfileStore(root);
+                var profile = new CompanyProfile { CUI = "12345678", Name = "Test SRL", Slug = "test" };
+                store.SaveProfile(profile);
+
+                var view = new DashboardView();
+                view.SetContext(profile, store);
+
+                Assert.Equal("Test SRL", ((TextBlock)view.FindName("CompanyBadge")!).Text);
+                Assert.Equal("CUI: 12345678", ((TextBlock)view.FindName("CompanyCuiText")!).Text);
             }
             finally
             {

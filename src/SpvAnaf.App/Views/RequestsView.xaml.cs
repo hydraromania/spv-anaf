@@ -54,30 +54,57 @@ public sealed partial class RequestsView : ViewBase
         LoadHistory();
     }
 
-    public override void RefreshData() => RefreshButtons();
+    public override void RefreshData()
+    {
+        LoadHistory();
+        RefreshButtons();
+    }
 
     private void LoadHistory()
     {
         if (Profile is null || Store is null)
             return;
 
+        _requestService ??= new SpvRequestService(Profile, Store);
+        var reconciled = _requestService.ReconcileHistoryWithMessages();
+
         _history.Clear();
-        foreach (var h in Store.LoadRequestHistory(Profile.CUI, Profile.Slug))
+        foreach (var h in reconciled)
             _history.Add(h);
 
         _historyRows.Clear();
         foreach (var h in _history)
             _historyRows.Add(new RequestHistoryRow(h));
+
+        HistoryCountText.Text = $"({_historyRows.Count})";
     }
 
     private void RefreshHistory_Click(object sender, RoutedEventArgs e)
     {
         LoadHistory();
-        StatusText.Text = "Istoric reîmprospătat.";
+        StatusText.Text = $"Istoric reîmprospătat ({_historyRows.Count} cereri).";
     }
 
     private void HistoryGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (HistoryGrid.SelectedItem is RequestHistoryRow row)
+        {
+            var h = row.History;
+            var details = new StringBuilder();
+            details.AppendLine($"Tip: {h.TipCerere} | ID solicitare: {(string.IsNullOrWhiteSpace(h.Id) ? "—" : h.Id)} | Status: {h.Status}");
+            if (!string.IsNullOrWhiteSpace(h.MessageId))
+                details.AppendLine($"ID mesaj SPV: {h.MessageId} | Data răspuns: {row.DataRaspunsDisplay}");
+            if (!string.IsNullOrWhiteSpace(h.LocalFilePath))
+                details.AppendLine($"Fișier local: {h.LocalFilePath}");
+            if (!string.IsNullOrWhiteSpace(h.Error))
+                details.AppendLine($"Eroare: {h.Error}");
+            if (!string.IsNullOrWhiteSpace(h.RawResponse))
+            {
+                details.AppendLine();
+                details.Append(h.RawResponse);
+            }
+            ResponseBox.Text = details.ToString();
+        }
         RefreshButtons();
     }
 
@@ -111,9 +138,10 @@ public sealed partial class RequestsView : ViewBase
     private void RefreshButtons()
     {
         var row = HistoryGrid.SelectedItem as RequestHistoryRow;
+        var hasRowId = row is not null && (!string.IsNullOrWhiteSpace(row.Id) || !string.IsNullOrWhiteSpace(row.MessageId));
         var hasFile = row is not null && row.HasFile;
 
-        DownloadButton.IsEnabled = _lastResult is { Ok: true } || hasFile;
+        DownloadButton.IsEnabled = _lastResult is { Ok: true } || hasFile || hasRowId;
         OpenFolderButton.IsEnabled = Profile is not null && Store is not null &&
             Directory.Exists(Path.Combine(Store!.GetDownloadsDirectory(Profile!.CUI, Profile!.Slug), "cereri"));
     }
@@ -168,15 +196,13 @@ public sealed partial class RequestsView : ViewBase
             if (result.Ok)
             {
                 StatusText.Text = $"Cerere trimisă — {result.RequestId}. Documentul apare în SPV și se poate descărca.";
-                _requestService.SaveRequestToHistory(result, type, year, month, MotivBox.Text,
-                    RegistrationBox.Text, BranchCuiBox.Text, startMonth, endMonth);
-                LoadHistory();
             }
             else
             {
                 StatusText.Text = "Cerere eșuată — vezi răspunsul de mai sus.";
             }
 
+            LoadHistory();
             RefreshButtons();
         }
         catch (Exception ex)
@@ -200,7 +226,7 @@ public sealed partial class RequestsView : ViewBase
 
         if (HistoryGrid.SelectedItem is RequestHistoryRow historyRow && historyRow.HasFile)
         {
-            // Redescărcăm fișierul existent
+            // Deschidem fișierul existent din cache local
             try
             {
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
@@ -213,13 +239,13 @@ public sealed partial class RequestsView : ViewBase
             }
             catch { /* ignorăm și încercăm să descărcăm din nou */ }
         }
+        else if (HistoryGrid.SelectedItem is RequestHistoryRow histRow)
+        {
+            requestId = !string.IsNullOrWhiteSpace(histRow.MessageId) ? histRow.MessageId : histRow.Id;
+        }
         else if (_lastResult is { Ok: true } result)
         {
             requestId = result.RequestId;
-        }
-        else if (HistoryGrid.SelectedItem is RequestHistoryRow histRow)
-        {
-            requestId = histRow.History.Id;
         }
 
         if (string.IsNullOrWhiteSpace(requestId))
@@ -233,7 +259,7 @@ public sealed partial class RequestsView : ViewBase
         {
             localPath = await _requestService.DownloadDocumentAsync(requestId);
             StatusText.Text = $"Document salvat: {localPath}";
-            _requestService.UpdateRequestStatus(requestId, "Descărcată", localPath);
+            _requestService.UpdateRequestStatus(requestId, "Descărcată", localPath, string.Empty);
             LoadHistory();
             RefreshButtons();
 
@@ -243,7 +269,7 @@ public sealed partial class RequestsView : ViewBase
         catch (Exception ex)
         {
             StatusText.Text = $"Eroare descărcare: {ex.Message}";
-            _requestService.UpdateRequestStatus(requestId ?? string.Empty, "Eroare descărcare");
+            _requestService.UpdateRequestStatus(requestId ?? string.Empty, "Eroare descărcare", error: ex.Message);
             LoadHistory();
         }
     }
@@ -317,7 +343,7 @@ public sealed partial class RequestsView : ViewBase
             try { Clipboard.SetText(analysis); } catch { }
 
             StatusText.Text = "Analiză compensare generată și copiată în clipboard.";
-            MessageBox.Show("Analiza de compensare a fost generată și copiată în clipboard.\nPoți lipi textul într-un e-mail sau document pentru Trerozerie.", 
+            MessageBox.Show("Analiza de compensare a fost generată și copiată în clipboard.\nPoți lipi textul într-un e-mail sau document pentru Trezorerie.", 
                 "Compensare Plăți", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
@@ -554,14 +580,49 @@ public sealed partial class RequestsView : ViewBase
         }
 
         public SpvRequestHistory History { get; }
+        public string Id => History.Id;
+        public string TipCerere => History.TipCerere;
+        public string CuiSauCnp => History.CuiSauCnp;
+        public string CuiPui => History.CuiPui;
+        public string An => History.An;
+        public string NumarInregistrare => History.NumarInregistrare;
+        public string Motiv => History.Motiv;
+        public string MessageId => History.MessageId;
+        public string Status => History.Status;
+        public string Error => History.Error;
         public string DataTrimitereDisplay =>
             DateTimeOffset.TryParse(History.DataTrimitere, out var dt)
-                ? dt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+                ? dt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
                 : History.DataTrimitere;
-        public string PeriodDisplay =>
-            string.IsNullOrWhiteSpace(History.Luna)
-                ? (string.IsNullOrWhiteSpace(History.An) ? "" : History.An)
-                : (string.IsNullOrWhiteSpace(History.An) ? History.Luna : $"{History.An}-{History.Luna.PadLeft(2, '0')}");
+        public string DataRaspunsDisplay
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(History.DataRaspuns))
+                    return string.Empty;
+                if (DateTime.TryParseExact(History.DataRaspuns.Trim(), "yyyyMMddHHmm", CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out var exact))
+                    return exact.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                return DateTimeOffset.TryParse(History.DataRaspuns, out var dt)
+                    ? dt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                    : History.DataRaspuns;
+            }
+        }
+        public string PeriodDisplay
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(History.LunaInceput) || !string.IsNullOrWhiteSpace(History.LunaSfarsit))
+                {
+                    var range = $"{History.LunaInceput.PadLeft(2, '0')}-{History.LunaSfarsit.PadLeft(2, '0')}";
+                    return string.IsNullOrWhiteSpace(History.An) ? range : $"{History.An} ({range})";
+                }
+                return string.IsNullOrWhiteSpace(History.Luna)
+                    ? (string.IsNullOrWhiteSpace(History.An) ? "" : History.An)
+                    : (string.IsNullOrWhiteSpace(History.An) ? History.Luna : $"{History.An}-{History.Luna.PadLeft(2, '0')}");
+            }
+        }
+        public string FileDisplay => HasFile ? Path.GetFileName(History.LocalFilePath) : "Nu";
         public string HasFileDisplay => HasFile ? "Da" : "Nu";
         public bool HasFile => !string.IsNullOrWhiteSpace(History.LocalFilePath) && File.Exists(History.LocalFilePath);
     }

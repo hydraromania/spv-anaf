@@ -21,6 +21,9 @@ public class CompanyProfile
     public string RedirectUri { get; set; } = string.Empty;
     public string DownloadFolder { get; set; } = string.Empty;
 
+    /// <summary>Folderul scanat pentru documente PDF de transmis (declarații etc.).</summary>
+    public string SubmitDocumentsFolder { get; set; } = string.Empty;
+
     /// <summary>Thumbprint-ul certificatului digital folosit la autentificarea SPVWS2 (mTLS) și la solicitările cerere.</summary>
     public string CertificateThumbprint { get; set; } = string.Empty;
 
@@ -46,7 +49,7 @@ public class CompanyProfile
         }
     }
 
-    /// <summary>True dacă tokenul trebuie reîmprospărat automat (lipsește sau expună în următoarele 10 zile).</summary>
+    /// <summary>True dacă tokenul trebuie reîmprospărat automat (lipsește sau expiră în următoarele 10 zile).</summary>
     public bool NeedsTokenRenewal =>
         string.IsNullOrWhiteSpace(AccessToken) ||
         (!string.IsNullOrWhiteSpace(TokenExpiresAt) &&

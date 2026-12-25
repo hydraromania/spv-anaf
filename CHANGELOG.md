@@ -1,5 +1,20 @@
 # Changelog
 
+## [v1.0.3] - 2026-12-25
+
+### Adăugat / Îmbunătățit
+- **Trimite Documente (Pct. 5)**: Noua secțiune pentru scanarea folderelor locale cu fișiere PDF (declarații ANAF, D112, D300, D394 etc.), validare structurală, detecție semnătură digitală (PKCS#7/CAdES), marcare trimis și urmărire automată a recipiselor sau erorilor din SPV.
+- **Istoric Solicitări Complet (Pct. 6)**: Reconciliere avansată a cererilor trimise cu mesajele SPV (`UploadId` / `DownloadId`), afișare completă pe 13 coloane (Data trimitere, Tip, CUI, CUI PUI, Perioadă, Nr. înreg., Motiv, ID solicitare, ID mesaj SPV, Data răspuns, Status, Fișier local, Eroare), detalii expandate la selecție și posibilitate de reîmprospătare.
+- **Buton „Generează token” la editare firmă (Pct. 2)**: Integrat în fereastra de editare/adăugare companie, cu salvarea corectă a tuturor câmpurilor (`CNP`, `RedirectUri`, `SubmitDocumentsFolder`, `CertificateThumbprint`, `CertificateSubject`) și ancorare WebView2 sigură pe fereastra activă.
+- **Dashboard Modernizat (Pct. 3)**: Carduri KPI extinse (Solicitări SPV, Token OAuth2, Spațiu descărcări, Certificat digital în antet), butoane de acces rapid pe 2 rânduri, bare grafice scalate relativ (`GridLength.Star`).
+- **Buton FIȘA ROL (Pct. 4)**: Redenumire în litere mari în sidebar, dashboard și titluri.
+- **Animații Tabele (Pct. 1)**: Fade-in la încărcare (`DataGrid.Modern`), săgeți de sortare animate și efecte pe rânduri, cu corectarea structurii XAML (`MC3088`).
+
+### Corectări și Compatibilitate
+- Compatibilitate totală Windows 10 & 11 (inclusiv pachetul `Microsoft.Web.WebView2` și `Windows DPAPI` pentru criptarea secretelor).
+- Sincronizare mTLS (`SpvCertificateClient`) și OAuth2 cu reluare automată pe ferestrele active.
+- Toate testele unitare și smoke (`SpvAnaf.Tests`) trec cu succes pentru noile fluxuri.
+
 ## [v1.0.2] - 2026-12-23
 
 ### Adăugat

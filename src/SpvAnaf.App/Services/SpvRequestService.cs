@@ -160,8 +160,13 @@ public sealed class SpvRequestService
 
         var (ok, body, error) = await SpvMtlsClient.GetAsync($"{RequestUrl}?{query}", thumbprint, jar, cancellationToken)
             .ConfigureAwait(false);
+        SpvRequestResult result;
         if (!ok)
-            return new SpvRequestResult { Error = error, RawResponse = body };
+        {
+            result = new SpvRequestResult { Error = error, RawResponse = body };
+            SaveRequestToHistory(result, type, year, month, motiv, registrationNumber, branchCui, startMonth, endMonth, identifier);
+            return result;
+        }
 
         try
         {
@@ -169,30 +174,33 @@ public sealed class SpvRequestService
             var root = doc.RootElement;
             if (root.TryGetProperty("eroare", out var eroare))
             {
-                return new SpvRequestResult
+                result = new SpvRequestResult
                 {
                     Error = eroare.GetString() ?? "Eroare necunoscută de la ANAF.",
                     RawResponse = body
                 };
             }
-
-            var requestId = root.TryGetProperty("id_solicitare", out var id)
-                ? (id.ValueKind == JsonValueKind.Number ? id.GetRawText() : id.GetString() ?? string.Empty)
-                : string.Empty;
-            if (string.IsNullOrWhiteSpace(requestId))
+            else
             {
-                return new SpvRequestResult
-                {
-                    Error = "Răspunsul ANAF nu conține id_solicitare.",
-                    RawResponse = body
-                };
+                var requestId = root.TryGetProperty("id_solicitare", out var id)
+                    ? (id.ValueKind == JsonValueKind.Number ? id.GetRawText() : id.GetString() ?? string.Empty)
+                    : string.Empty;
+                result = string.IsNullOrWhiteSpace(requestId)
+                    ? new SpvRequestResult
+                    {
+                        Error = "Răspunsul ANAF nu conține id_solicitare.",
+                        RawResponse = body
+                    }
+                    : new SpvRequestResult { RequestId = requestId, RawResponse = body };
             }
-            return new SpvRequestResult { RequestId = requestId, RawResponse = body };
         }
         catch (JsonException)
         {
-            return new SpvRequestResult { Error = "Răspuns ANAF invalid (nu este JSON).", RawResponse = body };
+            result = new SpvRequestResult { Error = "Răspuns ANAF invalid (nu este JSON).", RawResponse = body };
         }
+
+        SaveRequestToHistory(result, type, year, month, motiv, registrationNumber, branchCui, startMonth, endMonth, identifier);
+        return result;
     }
 
     /// <summary>Descarcă documentul asociat unei solicitări / unui mesaj SPV și îl salvează local. Returnează calea fișierului.</summary>
@@ -222,6 +230,7 @@ public sealed class SpvRequestService
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, $"cerere_{Sanitize(id)}{extension}");
         await File.WriteAllBytesAsync(path, bytes, cancellationToken).ConfigureAwait(false);
+        UpdateRequestStatus(id, "Descărcată", path);
         return path;
     }
 
@@ -231,26 +240,33 @@ public sealed class SpvRequestService
         return sanitized.Length > 0 ? sanitized : "fisier";
     }
 
-    /// <summary>Salvează cererea în istoricul local după trimitere.</summary>
+    /// <summary>Salvează cererea în istoricul local după trimitere (inclusiv erorile și parametrii compleți).</summary>
     public void SaveRequestToHistory(SpvRequestResult result, SpvRequestType type,
         int? year, int? month, string? motiv, string? registrationNumber,
-        string? branchCui, int? startMonth, int? endMonth)
+        string? branchCui, int? startMonth, int? endMonth, string? cuiOrCnp = null)
     {
         var history = _store.LoadRequestHistory(_profile.CUI, _profile.Slug);
-        var identifier = _profile.IsPersoanaFizica && !string.IsNullOrWhiteSpace(_profile.CNP)
-            ? _profile.CNP
-            : _profile.CUI;
+        if (!string.IsNullOrWhiteSpace(result.RequestId) && history.Any(h => h.Id == result.RequestId))
+            return;
+
+        var identifier = !string.IsNullOrWhiteSpace(cuiOrCnp)
+            ? cuiOrCnp.Trim()
+            : (_profile.IsPersoanaFizica && !string.IsNullOrWhiteSpace(_profile.CNP)
+                ? _profile.CNP
+                : _profile.CUI);
 
         history.Insert(0, new SpvRequestHistory
         {
             Id = result.RequestId,
             TipCerere = type.Label,
             CuiSauCnp = identifier,
-            An = year?.ToString() ?? string.Empty,
-            Luna = month?.ToString() ?? string.Empty,
-            Motiv = motiv ?? string.Empty,
-            NumarInregistrare = registrationNumber ?? string.Empty,
-            CuiPui = branchCui ?? string.Empty,
+            An = year?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            Luna = month?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            LunaInceput = startMonth?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            LunaSfarsit = endMonth?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            Motiv = motiv?.Trim() ?? string.Empty,
+            NumarInregistrare = registrationNumber?.Trim() ?? string.Empty,
+            CuiPui = branchCui?.Trim() ?? string.Empty,
             DataTrimitere = DateTimeOffset.Now.ToString("O"),
             Status = result.Ok ? "Trimisă" : "Eroare",
             Error = result.Error,
@@ -264,18 +280,90 @@ public sealed class SpvRequestService
         _store.SaveRequestHistory(_profile.CUI, _profile.Slug, history);
     }
 
-    /// <summary>Actualizează statusul unei cereri după descărcare.</summary>
-    public void UpdateRequestStatus(string requestId, string status, string? localFilePath = null)
+    /// <summary>Actualizează statusul unei cereri după descărcare / eroare.</summary>
+    public void UpdateRequestStatus(string requestId, string status, string? localFilePath = null, string? error = null)
     {
+        if (string.IsNullOrWhiteSpace(requestId))
+            return;
+
         var history = _store.LoadRequestHistory(_profile.CUI, _profile.Slug);
-        var entry = history.FirstOrDefault(h => h.Id == requestId);
+        var entry = history.FirstOrDefault(h => h.Id == requestId || h.MessageId == requestId);
         if (entry is null)
             return;
 
         entry.Status = status;
         if (!string.IsNullOrWhiteSpace(localFilePath))
             entry.LocalFilePath = localFilePath;
+        if (error is not null)
+            entry.Error = error;
 
         _store.SaveRequestHistory(_profile.CUI, _profile.Slug, history);
+    }
+
+    /// <summary>
+    /// Reconciliază istoricul cu mesajele SPV sincronizate și fișierele locale din folderul „cereri”,
+    /// astfel încât să fie afișate și ID-ul mesajului, data răspunsului, calea fișierului și statusul real.
+    /// </summary>
+    public List<SpvRequestHistory> ReconcileHistoryWithMessages()
+    {
+        var history = _store.LoadRequestHistory(_profile.CUI, _profile.Slug);
+        var messages = _store.LoadMessages(_profile.CUI, _profile.Slug);
+        var cereriDir = Path.Combine(_store.GetDownloadsDirectory(_profile.CUI, _profile.Slug), "cereri");
+        var changed = false;
+
+        var byUploadId = messages
+            .Where(m => !string.IsNullOrWhiteSpace(m.UploadId))
+            .GroupBy(m => m.UploadId.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(m => m.MessageDate).First(), StringComparer.OrdinalIgnoreCase);
+
+        foreach (var entry in history)
+        {
+            if (string.IsNullOrWhiteSpace(entry.LocalFilePath) && !string.IsNullOrWhiteSpace(entry.Id) && Directory.Exists(cereriDir))
+            {
+                var found = Directory.EnumerateFiles(cereriDir, $"cerere_{Sanitize(entry.Id)}.*").FirstOrDefault();
+                if (found is not null)
+                {
+                    entry.LocalFilePath = found;
+                    if (entry.Status is "Trimisă" or "Disponibilă în SPV" or "Eroare descărcare")
+                        entry.Status = "Descărcată";
+                    changed = true;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(entry.Id) && byUploadId.TryGetValue(entry.Id.Trim(), out var msg))
+            {
+                if (string.IsNullOrWhiteSpace(entry.MessageId) && !string.IsNullOrWhiteSpace(msg.DownloadId))
+                {
+                    entry.MessageId = msg.DownloadId;
+                    changed = true;
+                }
+                if (string.IsNullOrWhiteSpace(entry.DataRaspuns) && !string.IsNullOrWhiteSpace(msg.MessageDate))
+                {
+                    entry.DataRaspuns = msg.MessageDate;
+                    changed = true;
+                }
+                if (string.IsNullOrWhiteSpace(entry.LocalFilePath) && !string.IsNullOrWhiteSpace(msg.DownloadId) && Directory.Exists(cereriDir))
+                {
+                    var foundByMsg = Directory.EnumerateFiles(cereriDir, $"cerere_{Sanitize(msg.DownloadId)}.*").FirstOrDefault();
+                    if (foundByMsg is not null)
+                    {
+                        entry.LocalFilePath = foundByMsg;
+                        changed = true;
+                    }
+                }
+                if (entry.Status == "Trimisă")
+                {
+                    entry.Status = !string.IsNullOrWhiteSpace(entry.LocalFilePath) && File.Exists(entry.LocalFilePath)
+                        ? "Descărcată"
+                        : "Disponibilă în SPV";
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed)
+            _store.SaveRequestHistory(_profile.CUI, _profile.Slug, history);
+
+        return history;
     }
 }
