@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.IO;
+using System.Text;
 using System.Text.Json;
 using SpvAnaf.App.Models;
 
@@ -66,6 +67,47 @@ public sealed class AnafEtransportClient
         var url = $"{BaseUrl}/info?{string.Join('&', query)}";
         var body = await GetStringAsync(url, "info e-Transport", cancellationToken);
         return ParseInfo(body);
+    }
+
+    /// <summary>
+    /// Încarcă o declarație de transport (XML) prin API-ul ANAF.
+    /// POST {BaseUrl}/upload/ETRANSPORT/{cif}[/{versiune}] — versiunea opțională e 1 sau 2
+    /// (documentație ANAF etransport_29072024.pdf); fără ea se aplică comportamentul v1.
+    /// </summary>
+    public async Task<(string Id, string RawJson)> UploadNotificationAsync(
+        string xmlContent,
+        int? version = null,
+        string? cif = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(xmlContent);
+        if (version is not (null or 1 or 2))
+            throw new ArgumentOutOfRangeException(nameof(version), "Versiunea poate fi doar 1 sau 2.");
+
+        var companyCif = string.IsNullOrWhiteSpace(cif) ? profile.CUI : cif.Trim();
+        if (string.IsNullOrWhiteSpace(companyCif))
+            throw new InvalidOperationException("Lipsește CUI-ul pentru upload e-Transport.");
+
+        var url = $"{BaseUrl}/upload/ETRANSPORT/{Uri.EscapeDataString(companyCif)}"
+            + (version.HasValue ? $"/{version.Value}" : string.Empty);
+        var content = new StringContent(xmlContent, Encoding.UTF8, "application/xml");
+        var body = await PostStringAsync(url, content, "upload e-Transport", cancellationToken);
+        return AnafUploadParsing.Parse(body);
+    }
+
+    private async Task<string> PostStringAsync(string url, HttpContent content, string operation, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        if (!string.IsNullOrWhiteSpace(profile.AccessToken))
+            request.Headers.Authorization = new AuthenticationHeaderValue(profile.TokenType, profile.AccessToken);
+
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException($"ANAF {operation} a eșuat ({(int)response.StatusCode}): {body}", null, response.StatusCode);
+
+        return body;
     }
 
     public static IReadOnlyList<EtransportNotification> ParseMessages(string body)

@@ -12,6 +12,7 @@ msedgewebview2.exe
 SPV_ANAF.exe
 artifacts/
 build_stage/
+publish/
 _ui-preview/
 inspiratie/
 .hermes/

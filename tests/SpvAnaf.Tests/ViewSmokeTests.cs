@@ -199,9 +199,15 @@ public sealed class ViewSmokeTests
             try
             {
                 var pdfDir = Path.Combine(root, "declaratii");
-                Directory.CreateDirectory(pdfDir);
-                var pdfPath = Path.Combine(pdfDir, "D300_2026-12-01.pdf");
-                File.WriteAllText(pdfPath, "%PDF-1.7\n/CreationDate (D:20261201120000)\n/Type /Sig /ByteRange [0 10 20 30] /SubFilter /adbe.pkcs7.detached\n" + new string(' ', 220) + "\n%%EOF");
+                var subDir = Path.Combine(pdfDir, "Decembrie-2026");
+                Directory.CreateDirectory(subDir);
+                var pdfPath = Path.Combine(subDir, "D300_2026-12-01.pdf");
+                File.WriteAllText(pdfPath, "%PDF-1.7\n/CreationDate (D:20261201120000)\n<declaratie300 cui=\"12345678\">\n/Type /Sig /ByteRange [0 10 20 30] /SubFilter /adbe.pkcs7.detached\n" + new string(' ', 220) + "\n%%EOF");
+                // Alt CUI în XML, chiar dacă numele fișierului conține CUI-ul curent (caz real D301/D390 PFA).
+                var otherPdfPath = Path.Combine(subDir, "D301_12345678_2026_11.pdf");
+                File.WriteAllText(otherPdfPath, "%PDF-1.7\n/CreationDate (D:20261201120000)\n<declaratie301 cif=\"99999999\">\n/Type /Sig /ByteRange [0 10 20 30] /SubFilter /adbe.pkcs7.detached\n" + new string(' ', 220) + "\n%%EOF");
+                // Fișier fără CUI detectabil — trebuie exclus la filtrarea pe CUI.
+                File.WriteAllText(Path.Combine(subDir, "ghid.pdf"), "%PDF-1.7\n" + new string(' ', 220) + "\n%%EOF");
 
                 var store = new ProfileStore(root);
                 var profile = new CompanyProfile { CUI = "12345678", Name = "Test", Slug = "test", SubmitDocumentsFolder = pdfDir };
@@ -218,9 +224,19 @@ public sealed class ViewSmokeTests
                 var scanned = DocumentSubmissionScanner.InspectPdf(pdfPath);
                 Assert.Equal("D300", scanned.DocumentType);
                 Assert.Equal("2026-12-01", scanned.DocumentDate);
+                Assert.Equal("12345678", scanned.Cui);
                 Assert.True(scanned.IsValid);
                 Assert.True(scanned.IsSigned);
                 Assert.Equal("Pregătit", scanned.Status);
+
+                var otherScanned = DocumentSubmissionScanner.ScanFolder(pdfDir, new(), "RO99999999");
+                Assert.Single(otherScanned);
+                Assert.Equal("D301_12345678_2026_11.pdf", otherScanned[0].FileName);
+                Assert.Equal("99999999", otherScanned[0].Cui);
+                // Doar documentele trimise (Status == "Trimis") pot primi recipisă
+                // — aici D301 nu este trimis, deci nu are ReceiptId.
+                Assert.True(string.IsNullOrWhiteSpace(otherScanned[0].ReceiptId));
+                Assert.NotEqual("Recipisă OK", otherScanned[0].Status);
             }
             finally
             {

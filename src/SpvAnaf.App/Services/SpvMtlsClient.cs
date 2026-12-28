@@ -111,4 +111,103 @@ public static class SpvMtlsClient
             try { if (File.Exists(bodyFile)) File.Delete(bodyFile); } catch { /* cleanup */ }
         }
     }
+
+    /// <summary>
+    /// POST mTLS; trimite corpul (bytes) cu Content-Type dat și returnează răspunsul ca bytes.
+    /// Folosit pentru login-ul F5 APM (/my.policy) și transmiterea declarațiilor (multipart displayFile.do).
+    /// </summary>
+    // ponytail: duplică pattern-ul de process din GetBytesAsync; extrasă un helper comun dacă apare un al treilea verb.
+    public static async Task<(bool Ok, byte[] Body, string Error)> PostBytesAsync(
+        string url,
+        string certificateThumbprint,
+        string cookieJarPath,
+        byte[] body,
+        string contentType,
+        string? userAgent = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(CurlPath))
+            return (false, Array.Empty<byte>(), "curl.exe nu este disponibil în C:\\Windows\\System32.");
+
+        var bodyFile = Path.Combine(Path.GetTempPath(), $"spv_{Guid.NewGuid():N}.bin");
+        var outFile = Path.Combine(Path.GetTempPath(), $"spv_{Guid.NewGuid():N}.out");
+        try
+        {
+            await File.WriteAllBytesAsync(bodyFile, body, cancellationToken).ConfigureAwait(false);
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = CurlPath,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            psi.ArgumentList.Add("-sS");
+            psi.ArgumentList.Add("-L");
+            psi.ArgumentList.Add("--max-time");
+            psi.ArgumentList.Add("180");
+            psi.ArgumentList.Add("--cert");
+            psi.ArgumentList.Add($"CurrentUser\\MY\\{certificateThumbprint}");
+            psi.ArgumentList.Add("-c");
+            psi.ArgumentList.Add(cookieJarPath);
+            psi.ArgumentList.Add("-b");
+            psi.ArgumentList.Add(cookieJarPath);
+            psi.ArgumentList.Add("-H");
+            psi.ArgumentList.Add($"Content-Type: {contentType}");
+            if (!string.IsNullOrWhiteSpace(userAgent))
+            {
+                psi.ArgumentList.Add("-A");
+                psi.ArgumentList.Add(userAgent);
+            }
+            psi.ArgumentList.Add("--data-binary");
+            psi.ArgumentList.Add($"@{bodyFile}");
+            psi.ArgumentList.Add("-o");
+            psi.ArgumentList.Add(outFile);
+            psi.ArgumentList.Add("-w");
+            psi.ArgumentList.Add("%{http_code}");
+            psi.ArgumentList.Add(url);
+
+            using var proc = new Process { StartInfo = psi };
+            var stdout = new StringBuilder();
+            var stderr = new StringBuilder();
+            proc.OutputDataReceived += (_, e) => { if (e.Data is not null) stdout.AppendLine(e.Data); };
+            proc.ErrorDataReceived += (_, e) => { if (e.Data is not null) stderr.AppendLine(e.Data); };
+
+            proc.Start();
+            proc.BeginOutputReadLine();
+            proc.BeginErrorReadLine();
+
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(200));
+
+            try
+            {
+                await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { /* proces deja oprit */ }
+                return (false, Array.Empty<byte>(), "Apelul ANAF a depășit timpul limitei.\n\n" +
+                    "Verifică dacă fereastra «Aplică semnătura electronică» (AlfaCloud) este deschisă și introdu parola certificatului.");
+            }
+
+            var status = stdout.ToString().Trim().Split('\n').LastOrDefault()?.Trim() ?? string.Empty;
+            var respBody = File.Exists(outFile) ? await File.ReadAllBytesAsync(outFile, cancellationToken).ConfigureAwait(false) : Array.Empty<byte>();
+            var errorText = stderr.ToString().Trim();
+            var bodyText = Encoding.UTF8.GetString(respBody);
+
+            if (bodyText.Contains("Certificatul nu a fost prezentat", StringComparison.OrdinalIgnoreCase))
+                return (false, respBody, "ANAF nu a primit certificatul. Asigurați-vă că este conectat și că parola a fost introdusă în fereastra furnizorului de certificat.");
+            if (!string.IsNullOrEmpty(errorText) && respBody.Length == 0)
+                return (false, respBody, errorText);
+
+            return (true, respBody, string.Empty);
+        }
+        finally
+        {
+            try { if (File.Exists(bodyFile)) File.Delete(bodyFile); } catch { /* cleanup */ }
+            try { if (File.Exists(outFile)) File.Delete(outFile); } catch { /* cleanup */ }
+        }
+    }
 }

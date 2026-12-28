@@ -177,6 +177,50 @@ public sealed partial class InvoicesView : ViewBase
         }
     }
 
+    private async void UploadInvoice_Click(object sender, RoutedEventArgs e)
+    {
+        if (_spvClient is null)
+            return;
+
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Alege fișierul XML al facturii de trimis în e-Factura",
+            Filter = "XML factură (*.xml)|*.xml|Toate fișierele (*.*)|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        try
+        {
+            UploadInvoiceButton.IsEnabled = false;
+            StatusText.Text = "Upload factură e-Factura în curs...";
+            var xml = await File.ReadAllTextAsync(dialog.FileName);
+            var (id, raw) = await _spvClient.UploadInvoiceAsync(xml);
+
+            StatusText.Text = id.Length > 0
+                ? $"Factură trimisă. id_incarcare: {id} — verifică starea cu „Stare facturi”."
+                : "Factură trimisă (ANAF nu a returnat id_incarcare).";
+            ShowTextDialog("e-Factura — răspuns upload",
+                string.IsNullOrWhiteSpace(raw) ? "(răspuns gol)" : raw);
+            ReportStatus?.Invoke(StatusText.Text);
+        }
+        catch (Exception ex) when (SyncService.IsAuthError(ex))
+        {
+            StatusText.Text = $"Eroare token OAuth2: {ex.Message}";
+            RequestAuthRedirect?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Eroare upload factură: {ex.Message}";
+            MessageBox.Show(ex.Message, "Upload e-Factura", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            UploadInvoiceButton.IsEnabled = true;
+        }
+    }
+
     private async void DownloadArchive_Click(object sender, RoutedEventArgs e)
     {
         if (InvoicesGrid.SelectedItem is not InvoiceRow row)

@@ -146,7 +146,57 @@ public sealed partial class EtransportView : ViewBase
         StatusButton.IsEnabled = row is not null && row.Id.Length > 0;
     }
 
-    private async void SyncList_Click(object sender, RoutedEventArgs e)
+    private async void UploadXml_Click(object sender, RoutedEventArgs e)
+    {
+        if (_client is null)
+            return;
+
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Alege fișierul XML al declarației de transport",
+            Filter = "XML e-Transport (*.xml)|*.xml|Toate fișierele (*.*)|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        try
+        {
+            UploadXmlButton.IsEnabled = false;
+            StatusText.Text = "Upload notificare e-Transport în curs...";
+            var xml = await File.ReadAllTextAsync(dialog.FileName);
+            var version = VersionBox.SelectedIndex switch
+            {
+                1 => 1,
+                2 => 2,
+                _ => (int?)null
+            };
+            var (id, raw) = await _client.UploadNotificationAsync(xml, version);
+
+            StatusText.Text = id.Length > 0
+                ? $"Notificare trimisă. index_incarcare: {id} — verifică starea cu „Verifică stareMesaj”."
+                : "Notificare trimisă (ANAF nu a returnat index_incarcare).";
+            ShowTextDialog("e-Transport — răspuns upload",
+                string.IsNullOrWhiteSpace(raw) ? "(răspuns gol)" : raw);
+            ReportStatus?.Invoke(StatusText.Text);
+        }
+        catch (Exception ex) when (SyncService.IsAuthError(ex))
+        {
+            StatusText.Text = $"Eroare token OAuth2: {ex.Message}";
+            RequestAuthRedirect?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Eroare upload e-Transport: {ex.Message}";
+            MessageBox.Show(ex.Message, "Upload e-Transport", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            UploadXmlButton.IsEnabled = true;
+        }
+    }
+
+        private async void SyncList_Click(object sender, RoutedEventArgs e)
     {
         if (_sync is null)
             return;

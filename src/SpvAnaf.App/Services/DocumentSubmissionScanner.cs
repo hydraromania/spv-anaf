@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -78,6 +79,7 @@ public static partial class DocumentSubmissionScanner
 
         doc.DocumentType = DetectDocumentType(doc.FileName, ascii);
         doc.DocumentDate = DetectDocumentDate(doc.FileName, ascii, File.GetLastWriteTime(filePath));
+        doc.Cui = DetectCui(doc.FileName, ascii);
 
         if (!doc.IsValid)
             doc.Status = "Invalid";
@@ -89,24 +91,39 @@ public static partial class DocumentSubmissionScanner
         return doc;
     }
 
-    public static List<SubmittedDocument> ScanFolder(string folderPath, List<SubmittedDocument> existing)
+    public static List<SubmittedDocument> ScanFolder(string folderPath, List<SubmittedDocument> existing, string? activeCui = null)
     {
         if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
             return existing;
 
+        var targetCui = NormalizeCui(activeCui);
         var byPath = existing
             .GroupBy(d => d.FilePath, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
+        var enumOptions = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            MatchCasing = MatchCasing.CaseInsensitive
+        };
+
         var result = new List<SubmittedDocument>();
-        foreach (var file in Directory.EnumerateFiles(folderPath, "*.pdf", SearchOption.TopDirectoryOnly)
+        foreach (var file in Directory.EnumerateFiles(folderPath, "*.pdf", enumOptions)
                      .OrderByDescending(File.GetLastWriteTime))
         {
             var inspected = InspectPdf(file);
+            if (!string.IsNullOrEmpty(targetCui) &&
+                !string.Equals(NormalizeCui(inspected.Cui), targetCui, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             if (byPath.TryGetValue(file, out var prev))
             {
                 // Păstrează statusul de transmitere / recipisă dacă documentul a fost deja transmis
-                if (prev.Status is "Trimis" or "Eroare" or "Recipisă OK")
+                if (prev.Status is "Trimis" or "Eroare" or "Recipisă OK"
+                    && !string.IsNullOrWhiteSpace(prev.SentAt))
                 {
                     inspected.Status = prev.Status;
                     inspected.SentAt = prev.SentAt;
@@ -137,6 +154,11 @@ public static partial class DocumentSubmissionScanner
 
         foreach (var doc in documents)
         {
+            // Doar documentele transmise efectiv pot primi recipisă — un PDF scanat din folder
+            // dar netrimis nu are de ce să se potrivească automat cu recipisele SPV.
+            if (doc.Status != "Trimis")
+                continue;
+
             if (doc.Status == "Recipisă OK" && !string.IsNullOrWhiteSpace(doc.ReceiptId))
                 continue;
 
@@ -223,6 +245,94 @@ public static partial class DocumentSubmissionScanner
         return fallback.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     }
 
+    public static string NormalizeCui(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        var s = value.Trim();
+        if (s.StartsWith("RO", StringComparison.OrdinalIgnoreCase))
+            s = s[2..];
+        var sb = new StringBuilder(s.Length);
+        foreach (var ch in s)
+        {
+            if (char.IsDigit(ch))
+                sb.Append(ch);
+        }
+        return sb.ToString();
+    }
+
+    private static string DetectCui(string fileName, string rawAscii)
+    {
+        // 1. XML declarație ANAF necomprimat sau din stream-uri /FlateDecode (sursă autoritativă —
+        //    numele fișierului poate purta CUI-ul vechi/principal al PFA, ex. D301/D390 cu CIF TVA).
+        var fromRaw = ExtractCuiFromXmlText(rawAscii);
+        if (!string.IsNullOrEmpty(fromRaw))
+            return fromRaw;
+
+        string? xfaFallback = null;
+        foreach (Match stream in PdfStreamRegex().Matches(rawAscii))
+        {
+            var chunk = stream.Groups[1].Value.TrimEnd('\r', '\n');
+            if (chunk.Length == 0 || chunk.Length > 512_000) continue;
+
+            var inflated = TryInflateZlib(Encoding.Latin1.GetBytes(chunk));
+            if (inflated is null || inflated.Length == 0) continue;
+
+            var text = Encoding.Latin1.GetString(inflated);
+            var declAttr = DeclXmlCuiRegex().Match(text);
+            if (declAttr.Success)
+                return NormalizeCui(declAttr.Groups[1].Value);
+
+            if (xfaFallback is null)
+            {
+                var xfaTag = XfaCuiTagRegex().Match(text);
+                if (xfaTag.Success)
+                    xfaFallback = NormalizeCui(xfaTag.Groups[1].Value);
+            }
+        }
+
+        if (!string.IsNullOrEmpty(xfaFallback))
+            return xfaFallback;
+
+        // 2. Fallback: CUI din numele fișierului (ignoră datele YYYYMMDD).
+        foreach (Match m in FileCuiRegex().Matches(fileName))
+        {
+            var candidate = m.Groups[1].Value;
+            if (DateOnlyDigitsRegex().IsMatch(candidate)) continue;
+            return candidate;
+        }
+
+        return string.Empty;
+    }
+
+    private static string ExtractCuiFromXmlText(string text)
+    {
+        var declAttr = DeclXmlCuiRegex().Match(text);
+        if (declAttr.Success)
+            return NormalizeCui(declAttr.Groups[1].Value);
+
+        var xfaTag = XfaCuiTagRegex().Match(text);
+        if (xfaTag.Success)
+            return NormalizeCui(xfaTag.Groups[1].Value);
+
+        return string.Empty;
+    }
+
+    private static byte[]? TryInflateZlib(byte[] compressed)
+    {
+        try
+        {
+            using var input = new MemoryStream(compressed);
+            using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+            using var output = new MemoryStream();
+            zlib.CopyTo(output);
+            return output.ToArray();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     [GeneratedRegex(@"(?<![A-Za-z0-9])(D100|D101|D106|D112|D120|D130|D180|D205|D208|D212|D300|D301|D311|D390|D392|D393|D394|D406|D710|D700)(?![A-Za-z0-9])", RegexOptions.IgnoreCase)]
     private static partial Regex DeclTypeRegex();
 
@@ -231,4 +341,19 @@ public static partial class DocumentSubmissionScanner
 
     [GeneratedRegex(@"(?<!\d)(20\d{2}[-_]?(?:0[1-9]|1[0-2])[-_]?(?:0[1-9]|[12]\d|3[01]))(?!\d)")]
     private static partial Regex FileDateRegex();
+
+    [GeneratedRegex(@"stream\r?\n(.*?)\r?\nendstream", RegexOptions.Singleline)]
+    private static partial Regex PdfStreamRegex();
+
+    [GeneratedRegex(@"<declaratie[^>]*\b(?:cui|cif)\s*=\s*""(?:RO)?(\d{6,10})""", RegexOptions.IgnoreCase)]
+    private static partial Regex DeclXmlCuiRegex();
+
+    [GeneratedRegex(@"<(?:cui|cif)\s*>\s*(?:RO)?(\d{6,10})\s*</(?:cui|cif)\s*>", RegexOptions.IgnoreCase)]
+    private static partial Regex XfaCuiTagRegex();
+
+    [GeneratedRegex(@"(?<!\d)(?:RO)?(\d{6,10})(?!\d)", RegexOptions.IgnoreCase)]
+    private static partial Regex FileCuiRegex();
+
+    [GeneratedRegex(@"^20\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$")]
+    private static partial Regex DateOnlyDigitsRegex();
 }

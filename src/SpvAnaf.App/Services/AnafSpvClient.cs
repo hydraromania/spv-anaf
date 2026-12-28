@@ -125,6 +125,32 @@ public sealed class AnafSpvClient
         return response.Body;
     }
 
+    /// <summary>
+    /// Încarcă o factură XML (UBL/CII, semnată) în sistemul RO e-Factura.
+    /// POST {BaseUrl}/upload?standard={UBL|CII}&amp;cif={cif} — standard și CIF ca query params
+    /// (formatul API-ului vechi webserviceapl); token-ul OAuth2 identifică declarantul.
+    /// </summary>
+    public async Task<(string Id, string RawJson)> UploadInvoiceAsync(
+        string xmlContent,
+        string standard = "UBL",
+        string? cif = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(xmlContent);
+        if (standard is not ("UBL" or "CII"))
+            throw new ArgumentException("Standardul trebuie să fie UBL sau CII.", nameof(standard));
+
+        var companyCif = string.IsNullOrWhiteSpace(cif) ? profile.CUI : cif.Trim();
+        if (string.IsNullOrWhiteSpace(companyCif))
+            throw new InvalidOperationException("Lipsește CUI-ul pentru upload e-Factura.");
+
+        var url = $"{BaseUrl}/upload?standard={Uri.EscapeDataString(standard)}&cif={Uri.EscapeDataString(companyCif)}";
+        var content = new StringContent(xmlContent, Encoding.UTF8, "application/xml");
+        var raw = await SendAsync(HttpMethod.Post, url, content, "upload factură", cancellationToken);
+        var body = Encoding.UTF8.GetString(raw.Body);
+        return AnafUploadParsing.Parse(body);
+    }
+
     public async Task<bool> TestConnectionAsync(CancellationToken cancellationToken = default)
     {
         try

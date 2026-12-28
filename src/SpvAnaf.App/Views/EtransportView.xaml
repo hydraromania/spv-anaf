@@ -108,6 +108,18 @@
 
         <!-- Acțiuni -->
         <WrapPanel Grid.Row="4" Margin="0,12,0,8">
+            <TextBlock Text="Versiune XML:" VerticalAlignment="Center" Margin="0,0,6,0"
+                       Foreground="{DynamicResource Brush.TextSecondary}"/>
+            <ComboBox x:Name="VersionBox" Width="140" SelectedIndex="0" Margin="0,0,8,0"
+                      Background="{DynamicResource Brush.Surface}"
+                      Foreground="{DynamicResource Brush.TextPrimary}"
+                      BorderBrush="{DynamicResource Brush.Border}" Padding="6,4">
+                <ComboBoxItem Content="Auto (fără parametru)"/>
+                <ComboBoxItem Content="Versiunea 1"/>
+                <ComboBoxItem Content="Versiunea 2"/>
+            </ComboBox>
+            <Button x:Name="UploadXmlButton" Content="Upload XML notificare" Style="{StaticResource Button.Primary}"
+                    Click="UploadXml_Click" MinWidth="175" Margin="0,0,8,0"/>
             <Button x:Name="SyncButton" Content="Sincronizează e-Transport (lista)" Style="{StaticResource Button.Orange}"
                     Click="SyncList_Click" MinWidth="210" Margin="0,0,8,0"/>
             <Button x:Name="StatusButton" Content="Verifică stareMesaj" Style="{StaticResource Button.Secondary}"

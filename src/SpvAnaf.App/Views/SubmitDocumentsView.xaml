@@ -50,9 +50,11 @@
             <StackPanel>
                 <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource Brush.TextPrimary}">
                     <Run FontWeight="Bold" Text="Notă ANAF: "/>
-                    <Run Text="ANAF nu publică un endpoint REST/mTLS public pentru încărcarea automată a declarațiilor PDF semnate (SPVWS2 oferă doar listaMesaje, cerere și descarcare). Folosește „Deschide portal e-guvernare.ro” pentru depunere, marchează documentul ca trimis, apoi apasă „Verifică recipise SPV” pentru a prelua automat statusul (Recipisă OK / Eroare și motivul)."/>
+                    <Run Text="ANAF nu publică un endpoint REST/mTLS public pentru încărcarea automată a declarațiilor PDF semnate (SPVWS2 oferă doar listaMesaje, cerere și descarcare). Apasă „Trimite documentul” pentru a deschide portalul e-guvernare.ro și a marca documentul ca trimis după încărcare, apoi „Verifică recipise SPV” pentru a prelua automat statusul (Recipisă OK / Eroare și motivul)."/>
                 </TextBlock>
                 <WrapPanel Margin="0,10,0,0">
+                    <Button x:Name="SendDocButton" Content="Trimite documentul" Style="{StaticResource Button.Teal}"
+                            Click="SendDocument_Click" Margin="0,0,8,4" MinWidth="175"/>
                     <Button x:Name="OpenPdfButton" Content="Deschide PDF" Style="{StaticResource Button.Secondary}"
                             Click="OpenPdf_Click" Margin="0,0,8,4" MinWidth="105"/>
                     <Button x:Name="OpenPortalButton" Content="Deschide portal e-guvernare.ro" Style="{StaticResource Button.Primary}"

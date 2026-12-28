@@ -1,5 +1,19 @@
 # Changelog
 
+## [v1.0.4] - 2026-12-28
+
+### Adăugat
+- **Transmitere automată declarații ANAF** (Trimite Documente): butonul „Trimite documentul" trimite PDF-ul direct către `decl.anaf.mfinante.gov.ro` (autentificare F5 APM cu certificat digital, fără a mai deschide e-guvernare), cu parsare REC_ID și descărcare recipisă din `stare.anaf.ro`.
+- **Upload XML e-Transport direct în ANAF**: buton „Upload XML notificare" + selector de versiune (Auto / Versiunea 1 / Versiunea 2) → `POST /ETRANSPORT/ws/v1/upload/ETRANSPORT/{cif}[/{versiune}]`, afișare `index_incarcare` + răspuns brut.
+- **Upload XML e-Factura direct în ANAF**: buton „Trimite factură XML" → `POST /FCTEL/rest/upload?standard=UBL&cif={CUI}`, cu refresh automat de token și refresh local.
+- **Parser tolerant `index_incarcare`** (`AnafUploadParsing`): extrage ID-ul de încărcare din răspunsuri JSON/XML/plain text ANAF.
+- **POST mTLS** (`SpvMtlsClient.PostBytesAsync`): canal curl cu certificat + cookie-jar pentru login F5 APM și multipart upload.
+- **Scanare subfoldere** la Trimite Documente + câmp `ReceiptId` pe documente.
+- Teste noi: `UploadParsingTests` (6), `AnafDeclsClientTests` (4).
+
+### Corectări
+- Trimiterea documentelor nu mai necesită deschiderea manuală a portalului e-guvernare.
+
 ## [v1.0.3] - 2026-12-25
 
 ### Adăugat / Îmbunătățit

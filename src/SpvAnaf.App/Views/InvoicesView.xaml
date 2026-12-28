@@ -119,8 +119,10 @@
         </StackPanel>
 
         <!-- Acțiuni pe factura selectată -->
-        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,0,0,8">
-            <Button x:Name="DownloadArchiveButton" Content="Descarcă arhivă ANAF" Style="{StaticResource Button.Primary}"
+        <WrapPanel Grid.Row="4" Margin="0,0,0,8">
+            <Button x:Name="UploadInvoiceButton" Content="Trimite factură XML" Style="{StaticResource Button.Primary}"
+                    Click="UploadInvoice_Click" MinWidth="160" Margin="0,0,8,0"/>
+            <Button x:Name="DownloadArchiveButton" Content="Descarcă arhivă ANAF" Style="{StaticResource Button.Secondary}"
                     Click="DownloadArchive_Click" IsEnabled="False" MinWidth="150" Margin="0,0,8,0"/>
             <Button x:Name="DownloadXmlButton" Content="Descarcă XML" Style="{StaticResource Button.Secondary}"
                     Click="DownloadXml_Click" IsEnabled="False" MinWidth="110" Margin="0,0,8,0"/>
@@ -134,7 +136,7 @@
                     Click="ShowDetails_Click" IsEnabled="False" MinWidth="140" Margin="0,0,8,0"/>
             <Button x:Name="MessagesButton" Content="Mesaje factură" Style="{StaticResource Button.Secondary}"
                     Click="ShowMessages_Click" IsEnabled="False" MinWidth="130"/>
-        </StackPanel>
+        </WrapPanel>
 
         <TextBlock Grid.Row="5" x:Name="StatusText" Text="" FontSize="12" TextWrapping="Wrap"
                    Foreground="{DynamicResource Brush.TextSecondary}"/>
